@@ -1,0 +1,4 @@
+{"messages": [
+  {"v": 1, "id": "msg_01JF8Z9Q3W6M2T4N5P7R8S9V01", "room": "room_01JF8Z7K2C3D4E5F6G7H8J9K0M", "from": "usr_01JF8Z5A1B2C3D4E5F6G7H8J9K", "from_handle": "@ada", "type": "text", "trust": "connected", "seq": 1, "at": "2026-12-17T09:00:00Z", "summary": "one", "body": {"text": "one"}},
+  {"v": 1, "id": "msg_01JF8Z9Q3W6M2T4N5P7R8S9V02", "room": "room_01JF8Z7K2C3D4E5F6G7H8J9K0M", "from": "usr_01JF8Z5A1B2C3D4E5F6G7H8J9K", "type": "event", "trust": "connected", "seq": 2, "at": "2026-12-17T09:00:01Z", "summary": "joined", "body": {"text": "ada joined"}}
+]}

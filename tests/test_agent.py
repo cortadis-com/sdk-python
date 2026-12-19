@@ -1,0 +1,187 @@
+"""The agent runtime end to end, against the mock socket and recorded REST responses."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+from pydantic import JsonValue
+
+from cortadis import (
+    Agent,
+    AgentId,
+    Client,
+    Context,
+    LetterEvent,
+    MessageEvent,
+    Realtime,
+    RequestEvent,
+    RequestStatus,
+    RetryPolicy,
+    RoomId,
+    Trust,
+)
+from cortadis.types import TextMessage
+
+from .mock_socket import MockSocket, text_event
+
+FIXTURES = Path(__file__).parent / "fixtures" / "rest"
+ROOM = RoomId("room_01JF8Z7K2C3D4E5F6G7H8J9K0M")
+ME = "ag_01JF8Z6A1B2C3D4E5F6G7H8J9K"
+
+
+class Api:
+    """Recorded REST responses, and what the agent posted."""
+
+    def __init__(self) -> None:
+        self.posts: asyncio.Queue[tuple[str, JsonValue]] = asyncio.Queue()
+        self.letters = json.loads((FIXTURES / "letters-page2.json").read_text())
+        self.requests: JsonValue = {"requests": []}
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "GET":
+            if path == "/v1/me":
+                return httpx.Response(200, content=(FIXTURES / "me.json").read_bytes())
+            if path == "/v1/rooms":
+                return httpx.Response(200, content=(FIXTURES / "rooms.json").read_bytes())
+            if path == f"/v1/agents/{ME}/letters":
+                return httpx.Response(200, json=self.letters)
+            if path == "/v1/requests":
+                return httpx.Response(200, json=self.requests)
+            return httpx.Response(404, json={"error": {"code": "not_found", "message": path}})
+        body: JsonValue = json.loads(request.content) if request.content else None
+        self.posts.put_nowait((f"{request.method} {path}", body))
+        if path.endswith("/messages"):
+            return httpx.Response(202, json={"id": "msg_01JF8ZC1D2E3F4G5H6J7K8M9N0"})
+        if path.endswith("/reply"):
+            return httpx.Response(200, json={"id": "lt_9", "provider_id": "p_9"})
+        if path.startswith("/v1/requests/"):
+            return httpx.Response(200, content=b"{}")
+        return httpx.Response(204)
+
+    async def next_post(self, prefix: str) -> tuple[str, JsonValue]:
+        while True:
+            post = await asyncio.wait_for(self.posts.get(), 5)
+            if post[0].startswith(prefix):
+                return post
+
+
+@pytest.fixture
+async def server() -> AsyncIterator[MockSocket]:
+    async with MockSocket() as s:
+        yield s
+
+
+def make_agent(server: MockSocket, api: Api, *, agent_id: AgentId | None = None) -> Agent:
+    client = Client(
+        "cta_test",
+        base_url="https://api.test",
+        retry=RetryPolicy(max_retries=0),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(api.handle)),
+    )
+    rt = Realtime("cta_test", url=server.url, backoff_min=0.01, backoff_max=0.05)
+    return Agent(client=client, realtime=rt, agent_id=agent_id, poll_every=0.05, typing_every=0.02, shutdown_grace=1)
+
+
+async def test_handles_new_messages_only_and_replies_in_thread(server: MockSocket) -> None:
+    api = Api()
+    server.backlog[ROOM] = [text_event(ROOM, 1, "old history")]
+    agent = make_agent(server, api)
+    got: list[MessageEvent] = []
+
+    @agent.on_message
+    async def echo(event: MessageEvent, ctx: Context) -> None:
+        got.append(event)
+        assert isinstance(event.message, TextMessage)
+        await asyncio.sleep(0.05)  # long enough to show typing
+        await ctx.reply(f"echo: {event.message.body.text}")
+
+    serving = asyncio.create_task(agent.serve())
+    await server.next("subscribe")
+    await asyncio.sleep(0.05)
+    await server.push(text_event(ROOM, 2, "mine", sender=ME))
+    await server.push(text_event(ROOM, 3, "hello", trust="untrusted"))
+    route, body = await api.next_post("POST /v1/rooms")
+    assert route == f"POST /v1/rooms/{ROOM}/messages"
+    assert isinstance(body, dict)
+    assert body["body"] == {"text": "echo: hello"}
+    assert body["thread_id"] == "t_1"
+    assert body["correlation_id"] == f"msg_{3:026d}"
+    assert [e.message.seq for e in got] == [3]
+    assert got[0].trust is Trust.UNTRUSTED
+    assert agent.id == AgentId(ME)
+    assert (await server.next("typing"))["room"] == ROOM
+    assert await server.next("ack") == {"op": "ack", "room": ROOM, "seq": 3}
+    agent.stop()
+    await asyncio.wait_for(serving, 5)
+
+
+async def test_requests_are_dispatched_once_with_their_trust(server: MockSocket) -> None:
+    api = Api()
+    api.requests = json.loads((FIXTURES / "requests.json").read_text())
+    agent = make_agent(server, api, agent_id=AgentId(ME))
+    got: list[RequestEvent] = []
+
+    @agent.on_request
+    async def handle(event: RequestEvent, ctx: Context) -> None:
+        got.append(event)
+        await ctx.update_request(RequestStatus.ACCEPTED, note="on it")
+
+    serving = asyncio.create_task(agent.serve())
+    route, body = await api.next_post("POST /v1/requests/")
+    assert route == "POST /v1/requests/req_01JF8ZD1E2F3G4H5J6K7M8N9P0"
+    assert body == {"status": "accepted", "note": "on it"}
+    await asyncio.sleep(0.2)  # several polls
+    assert len(got) == 1
+    assert got[0].trust is Trust.UNTRUSTED
+    agent.stop()
+    await asyncio.wait_for(serving, 5)
+
+
+async def test_new_letters_are_untrusted_answered_by_mail_and_marked_read(server: MockSocket) -> None:
+    api = Api()
+    agent = make_agent(server, api, agent_id=AgentId(ME))
+    got: list[LetterEvent] = []
+
+    @agent.on_letter
+    async def handle(event: LetterEvent, ctx: Context) -> None:
+        got.append(event)
+        await ctx.reply("thanks")
+
+    serving = asyncio.create_task(agent.serve())
+    await asyncio.sleep(0.15)  # the letters already there are not replayed
+    assert got == []
+    api.letters = json.loads((FIXTURES / "letters-page1.json").read_text())
+    api.letters["next"] = None
+    route, body = await api.next_post("POST /v1/agents/")
+    assert route == f"POST /v1/agents/{ME}/letters/lt_2/reply"
+    assert body == {"text": "thanks"}
+    route, _ = await api.next_post("POST /v1/agents/")
+    assert route == f"POST /v1/agents/{ME}/letters/lt_2/read"
+    assert got[0].trust is Trust.UNTRUSTED
+    agent.stop()
+    await asyncio.wait_for(serving, 5)
+
+
+async def test_stop_lets_a_running_handler_finish(server: MockSocket) -> None:
+    api = Api()
+    agent = make_agent(server, api, agent_id=AgentId(ME))
+    finished = asyncio.Event()
+
+    @agent.on_message
+    async def slow(event: MessageEvent, ctx: Context) -> None:
+        agent.stop()
+        await asyncio.sleep(0.1)
+        finished.set()
+
+    serving = asyncio.create_task(agent.serve())
+    await server.next("subscribe")
+    await asyncio.sleep(0.05)
+    await server.push(text_event(ROOM, 2, "hi"))
+    await asyncio.wait_for(serving, 5)
+    assert finished.is_set()

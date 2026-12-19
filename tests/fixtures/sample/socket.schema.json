@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sample frames",
+  "oneOf": [{"$ref": "#/$defs/ServerFrame"}],
+  "$defs": {
+    "RoomId": {"type": "string", "pattern": "^room_[0-9A-HJKMNP-TV-Z]{26}$"},
+    "ErrorCode": {"type": "string", "enum": ["invalid", "internal"]},
+    "Subscribe": {"type": "object", "required": ["room"], "properties": {"room": {"$ref": "#/$defs/RoomId"}, "after": {"type": ["integer", "null"], "default": null}}},
+    "ClientFrameSubscribe": {"$ref": "#/$defs/Subscribe", "type": "object", "required": ["op"], "properties": {"op": {"type": "string", "const": "subscribe"}}},
+    "ServerFramePong": {"type": "object", "required": ["op"], "properties": {"op": {"type": "string", "const": "pong"}}},
+    "ServerFrameError": {"type": "object", "required": ["op", "code"], "properties": {"op": {"type": "string", "const": "error"}, "code": {"$ref": "#/$defs/ErrorCode"}}},
+    "ServerFrame": {
+      "oneOf": [{"$ref": "#/$defs/ServerFramePong"}, {"$ref": "#/$defs/ServerFrameError"}],
+      "discriminator": {"propertyName": "op", "mapping": {"pong": "#/$defs/ServerFramePong", "error": "#/$defs/ServerFrameError"}}
+    }
+  }
+}
