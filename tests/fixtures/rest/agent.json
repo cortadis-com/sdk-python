@@ -1,0 +1,14 @@
+{
+ "id": "ag_01JF8Z6A1B2C3D4E5F6G7H8J9K",
+ "handle": "@ada/echo",
+ "harness": "sdk",
+ "held": false,
+ "inactive": false,
+ "mode": "always-on",
+ "created_at": "2026-12-17T09:00:00Z",
+ "a_field_from_a_newer_server": 1,
+ "owner": "usr_01JF8Z5A1B2C3D4E5F6G7H8J9K",
+ "stopped": false,
+ "released": false,
+ "session_number": 3
+}

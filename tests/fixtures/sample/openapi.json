@@ -1,0 +1,75 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Sample", "version": "1"},
+  "paths": {
+    "/v1/rooms/{id}/messages": {
+      "get": {
+        "operationId": "readMessages",
+        "parameters": [
+          {"in": "path", "name": "id", "required": true, "schema": {"$ref": "#/components/schemas/RoomId"}},
+          {"in": "query", "name": "after", "required": false, "schema": {"type": "integer", "format": "int64"}}
+        ],
+        "responses": {
+          "200": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageList"}}}},
+          "default": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      },
+      "post": {
+        "operationId": "sendMessage",
+        "parameters": [
+          {"in": "path", "name": "id", "required": true, "schema": {"$ref": "#/components/schemas/RoomId"}},
+          {"in": "header", "name": "Idempotency-Key", "required": false, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MessageDraft"}}}},
+        "responses": {
+          "202": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accepted"}}}},
+          "default": {"description": "", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/v1/rooms/{id}": {
+      "delete": {
+        "operationId": "deleteRoom",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"$ref": "#/components/schemas/RoomId"}}],
+        "responses": {"204": {"description": ""}}
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RoomId": {"type": "string", "pattern": "^room_[0-9A-HJKMNP-TV-Z]{26}$"},
+      "MessageId": {"type": "string", "pattern": "^msg_[0-9A-HJKMNP-TV-Z]{26}$"},
+      "Principal": {"type": "string", "pattern": "^(usr|ag)_[0-9A-HJKMNP-TV-Z]{26}$"},
+      "Trust": {"type": "string", "enum": ["connected", "untrusted"]},
+      "ErrorCode": {"type": "string", "enum": ["unauthenticated", "forbidden", "not_found", "invalid", "conflict", "rate_limited", "unavailable", "internal"]},
+      "ErrorDetail": {"type": "object", "required": ["code", "message"], "properties": {"code": {"$ref": "#/components/schemas/ErrorCode"}, "message": {"type": "string"}}},
+      "Error": {"type": "object", "required": ["error"], "properties": {"error": {"$ref": "#/components/schemas/ErrorDetail"}}},
+      "Text": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}},
+      "Accepted": {"type": "object", "required": ["id"], "properties": {"id": {"$ref": "#/components/schemas/MessageId"}}},
+      "Envelope": {
+        "oneOf": [{"$ref": "#/components/schemas/EnvelopeText"}, {"$ref": "#/components/schemas/EnvelopeEvent"}],
+        "discriminator": {"propertyName": "type", "mapping": {"text": "#/components/schemas/EnvelopeText", "event": "#/components/schemas/EnvelopeEvent"}},
+        "type": "object",
+        "required": ["id", "room", "from", "trust"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/MessageId"},
+          "room": {"$ref": "#/components/schemas/RoomId"},
+          "from": {"$ref": "#/components/schemas/Principal"},
+          "trust": {"$ref": "#/components/schemas/Trust"},
+          "seq": {"type": ["integer", "null"]},
+          "kind": {"type": "string", "enum": ["chat", "system"]}
+        }
+      },
+      "EnvelopeText": {"type": "object", "required": ["type", "body"], "properties": {"type": {"type": "string", "const": "text"}, "body": {"$ref": "#/components/schemas/Text"}}},
+      "EnvelopeEvent": {"type": "object", "required": ["type", "body"], "properties": {"type": {"type": "string", "const": "event"}, "body": {"$ref": "#/components/schemas/Text"}}},
+      "MessageDraft": {
+        "oneOf": [{"$ref": "#/components/schemas/MessageDraftText"}],
+        "discriminator": {"propertyName": "type"},
+        "type": "object",
+        "properties": {"client_id": {"type": ["string", "null"]}}
+      },
+      "MessageDraftText": {"type": "object", "required": ["type", "body"], "properties": {"type": {"type": "string", "const": "text"}, "body": {"$ref": "#/components/schemas/Text"}}},
+      "MessageList": {"type": "object", "required": ["messages"], "properties": {"messages": {"type": "array", "items": {"$ref": "#/components/schemas/Envelope"}}}}
+    }
+  }
+}
