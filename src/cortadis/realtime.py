@@ -39,6 +39,7 @@ from ._generated.frames import (
     ClientFrameSubscribe,
     ClientFrameTyping,
     ClientFrameUnsubscribe,
+    ClientFrameUpdate,
     ServerFrame,
     ServerFrameError,
     ServerFrameEvent,
@@ -46,12 +47,13 @@ from ._generated.frames import (
     ServerFrameSent,
     ServerFrameSubscribed,
     ServerFrameUnsubscribed,
+    ServerFrameUpdated,
 )
-from ._generated.models import ErrorCode, MessageDraft, MessageId, RoomId
+from ._generated.models import ErrorCode, MessageDraft, MessageId, MessageUpdated, RoomId, UpdateMessage
 from ._runtime import new_key
 from ._version import __version__
 from .env import Environment, resolve, token_from_env
-from .errors import CortadisError, Unauthenticated
+from .errors import CortadisError, NotConnected, Unauthenticated
 
 log = logging.getLogger("cortadis.realtime")
 
@@ -89,10 +91,14 @@ class Realtime:
         self._ws: ClientConnection | None = None
         self._outbox: list[str] = []
         self._pending: dict[str, asyncio.Future[MessageId]] = {}
+        self._updates: dict[str, asyncio.Future[MessageUpdated]] = {}
         self._pong = asyncio.Event()
         self._closed = False
         self.connected = asyncio.Event()
         """Set while a socket is open."""
+        self.disconnected = asyncio.Event()
+        """Set while no socket is open."""
+        self.disconnected.set()
 
     async def __aenter__(self) -> Self:
         return self
@@ -140,27 +146,71 @@ class Realtime:
         self.last_seq.pop(room, None)
         await self._send(ClientFrameUnsubscribe(room=room), queue=False)
 
-    async def send(self, room: RoomId, draft: MessageDraft) -> str:
+    async def send(self, room: RoomId, draft: MessageDraft, *, streaming: bool = False) -> str:
         """Post a message; returns its ``client_id``. Queued while disconnected. The
         server answers with ``sent`` or ``error`` carrying that ``client_id``; use
-        `send_and_wait` to await it."""
+        `send_and_wait` to await it. With ``streaming`` a text message stays open: grow
+        it with `update`."""
         body = _DRAFT.dump_python(draft, mode="json", by_alias=True, exclude_unset=True)
         client_id = draft.client_id or new_key()
-        frame = _CLIENT.validate_python({**body, "op": "send", "room": room, "client_id": client_id})
+        extra = {"streaming": True} if streaming else {}
+        frame = _CLIENT.validate_python({**body, **extra, "op": "send", "room": room, "client_id": client_id})
         await self._send(frame, queue=True)
         return client_id
 
-    async def send_and_wait(self, room: RoomId, draft: MessageDraft, *, timeout: float = 30.0) -> MessageId:
-        """`send`, then wait for the server: the new message's ID, or `CortadisError`."""
+    async def send_and_wait(
+        self, room: RoomId, draft: MessageDraft, *, streaming: bool = False, timeout: float = 30.0
+    ) -> MessageId:
+        """`send`, then wait for the server: the new message's ID, or `CortadisError`.
+
+        A streaming send is not queued: it raises `NotConnected` while the socket is down.
+        Any send whose socket drops before the answer raises `NotConnected`; sending again
+        with the same ``client_id`` (over REST too) never posts twice."""
+        if streaming and self._ws is None:
+            raise NotConnected()
         client_id = draft.client_id or new_key()
         future: asyncio.Future[MessageId] = asyncio.get_running_loop().create_future()
         self._pending[client_id] = future
         try:
             draft = draft.model_copy(update={"client_id": client_id})
-            await self.send(room, draft)
+            await self.send(room, draft, streaming=streaming)
             return await asyncio.wait_for(future, timeout)
         finally:
             self._pending.pop(client_id, None)
+
+    async def update(self, id: MessageId, patch: UpdateMessage, *, timeout: float = 30.0) -> MessageUpdated:
+        """Replace (``text``) or extend (``append``) a streaming message you sent, and
+        finish it with ``done``; then wait for the server's ``updated``. Readers get an
+        ``edited`` frame.
+
+        Raises `NotConnected` when the socket is down or drops first. The update is never
+        resent: an append may already have landed."""
+        ws = self._ws
+        if ws is None:
+            raise NotConnected()
+        client_id = new_key()
+        frame = ClientFrameUpdate(id=id, client_id=client_id)
+        if patch.text is not None:
+            frame.text = patch.text
+        if patch.append is not None:
+            frame.append = patch.append
+        if patch.done:
+            frame.done = True
+        future: asyncio.Future[MessageUpdated] = asyncio.get_running_loop().create_future()
+        self._updates[client_id] = future
+        try:
+            try:
+                await ws.send(_CLIENT.dump_json(frame, by_alias=True, exclude_unset=True).decode())
+            except ConnectionClosed as e:
+                raise NotConnected("the socket dropped before the update was sent") from e
+            return await asyncio.wait_for(future, timeout)
+        finally:
+            self._updates.pop(client_id, None)
+
+    @property
+    def is_connected(self) -> bool:
+        """Whether a socket is open right now."""
+        return self._ws is not None
 
     async def typing(self, room: RoomId, text: str | None = None) -> None:
         """Show the room you are typing, or with ``text`` what you are working on (at most
@@ -214,6 +264,7 @@ class Realtime:
                 await asyncio.sleep(delay)
                 continue
             self._ws = ws
+            self.disconnected.clear()
             self.connected.set()
             up_at = time.monotonic()
             code: int | None = None
@@ -236,8 +287,12 @@ class Realtime:
                     await keepalive
                 self._ws = None
                 self.connected.clear()
+                self.disconnected.set()
                 if ws.close_code is not None:
                     code = ws.close_code
+                if code != CLOSE_UNAUTHENTICATED:
+                    # Answers to frames sent on this socket are lost with it.
+                    self._fail_pending(NotConnected("the socket dropped before the server answered"))
             if code == CLOSE_UNAUTHENTICATED:
                 self._fail_pending(Unauthenticated())
                 raise Unauthenticated()
@@ -295,10 +350,18 @@ class Realtime:
             future = self._pending.get(frame.client_id or "")
             if future is not None and not future.done():
                 future.set_result(frame.id)
+        elif isinstance(frame, ServerFrameUpdated):
+            updated = self._updates.get(frame.client_id or "")
+            if updated is not None and not updated.done():
+                updated.set_result(MessageUpdated(id=frame.id, streaming=frame.streaming))
         elif isinstance(frame, ServerFrameError) and frame.client_id:
+            error = CortadisError(ErrorCode(frame.code.value), frame.message)
             future = self._pending.get(frame.client_id)
             if future is not None and not future.done():
-                future.set_exception(CortadisError(ErrorCode(frame.code.value), frame.message))
+                future.set_exception(error)
+            updated = self._updates.get(frame.client_id)
+            if updated is not None and not updated.done():
+                updated.set_exception(error)
         return True
 
     def _fail_pending(self, error: CortadisError) -> None:
@@ -306,3 +369,7 @@ class Realtime:
             if not future.done():
                 future.set_exception(error)
         self._pending.clear()
+        for updated in self._updates.values():
+            if not updated.done():
+                updated.set_exception(error)
+        self._updates.clear()

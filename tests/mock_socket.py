@@ -11,6 +11,7 @@ from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.http11 import Request, Response
 
 Frame = dict[str, JsonValue]
+STREAMED = "msg_01JF8ZS1D2E3F4G5H6J7K8M9N0"
 
 
 class MockSocket:
@@ -28,6 +29,8 @@ class MockSocket:
         self.answer_pings = True
         self.backlog: dict[str, list[Frame]] = {}
         self.reject_with: int | None = None
+        self.answer_sends = False
+        """Answer ``send`` with ``sent`` and ``update`` with ``updated``, like the server."""
         self.connected = asyncio.Event()
         self._server: Server | None = None
         self.url = ""
@@ -57,6 +60,15 @@ class MockSocket:
             await self.received.put(frame)
             if frame.get("op") == "ping" and self.answer_pings:
                 await ws.send(json.dumps({"op": "pong"}))
+            if self.answer_sends and frame.get("op") == "send":
+                await ws.send(json.dumps({"op": "sent", "client_id": frame["client_id"], "id": STREAMED}))
+            if self.answer_sends and frame.get("op") == "update":
+                streaming = frame.get("done") is not True
+                await ws.send(
+                    json.dumps(
+                        {"op": "updated", "client_id": frame["client_id"], "id": frame["id"], "streaming": streaming}
+                    )
+                )
             if frame.get("op") == "subscribe":
                 room = cast(str, frame["room"])
                 after = frame.get("after")

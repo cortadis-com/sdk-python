@@ -3,6 +3,8 @@ passed where an `AgentId` belongs. Wrap a raw string to use it: ``RoomId("room_.
 
 from ._generated.models import (
     AgentId,
+    ApiKeyId,
+    AppId,
     ArtifactId,
     ConsentId,
     FactId,
@@ -24,6 +26,8 @@ from ._generated.models import (
 
 __all__ = [
     "AgentId",
+    "ApiKeyId",
+    "AppId",
     "ArtifactId",
     "ConsentId",
     "FactId",

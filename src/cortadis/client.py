@@ -12,6 +12,7 @@ so a retried send never posts twice.
 
 from __future__ import annotations
 
+import builtins
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from types import TracebackType
 from typing import TypeVar
@@ -22,18 +23,25 @@ from typing_extensions import Self
 from ._generated.models import (
     Accepted,
     AgentId,
+    AgentTokenView,
     Envelope,
+    IssuedToken,
+    IssueToken,
     LetterCursor,
     MessageDraftText,
     MessageId,
     RoomId,
+    RotatedToken,
+    RotateToken,
     StoredLetter,
     Text,
+    TokenId,
 )
 from ._generated.operations import AsyncOperations, SyncOperations
 from ._http import AsyncTransport, RetryPolicy, SyncTransport
 from ._runtime import new_key
 from .env import Environment, resolve, token_from_env
+from .stream import ReplyStream, RestStream
 
 T = TypeVar("T")
 C = TypeVar("C")
@@ -79,6 +87,58 @@ def text_draft(
     return draft
 
 
+class Tokens:
+    """An agent's tokens (``cta_...``). An agent can manage its own; an owner, or an API
+    key with ``tokens:mint``, any of theirs."""
+
+    def __init__(self, ops: AsyncOperations) -> None:
+        self._ops = ops
+
+    async def list(self, agent: AgentId) -> list[AgentTokenView]:
+        """The agent's tokens, revoked ones included. Never the secrets."""
+        return (await self._ops.list_tokens(agent)).tokens
+
+    async def issue(
+        self,
+        agent: AgentId,
+        *,
+        label: str | None = None,
+        scopes: builtins.list[str] | None = None,
+        expires_in_days: int | None = None,
+    ) -> IssuedToken:
+        """A new token. Its ``token`` is shown once."""
+        body = IssueToken()
+        if label is not None:
+            body.label = label
+        if scopes is not None:
+            body.scopes = scopes
+        if expires_in_days is not None:
+            body.expires_in_days = expires_in_days
+        return await self._ops.issue_token(agent, body=body)
+
+    async def rotate(
+        self,
+        agent: AgentId,
+        token: TokenId,
+        *,
+        grace_seconds: int | None = None,
+        expires_in_days: int | None = None,
+    ) -> RotatedToken:
+        """A successor with the old token's label and scopes. The old one keeps working
+        for ``grace_seconds`` (or until revoked when None), so a deploy can switch without
+        downtime. The new ``token`` is shown once."""
+        body = RotateToken()
+        if grace_seconds is not None:
+            body.grace_seconds = grace_seconds
+        if expires_in_days is not None:
+            body.expires_in_days = expires_in_days
+        return await self._ops.rotate_token(agent, token, body=body)
+
+    async def revoke(self, agent: AgentId, token: TokenId) -> None:
+        """Stop a token at once."""
+        await self._ops.revoke_token(agent, token)
+
+
 class Client(AsyncOperations):
     """Async REST client. Use it as an async context manager, or call `aclose`."""
 
@@ -102,6 +162,8 @@ class Client(AsyncOperations):
                 client=http_client,
             )
         )
+        self.tokens = Tokens(self)
+        """Mint, list, rotate and revoke agent tokens."""
 
     async def __aenter__(self) -> Self:
         return self
@@ -122,12 +184,22 @@ class Client(AsyncOperations):
         thread_id: str | None = None,
         correlation_id: MessageId | None = None,
         client_id: str | None = None,
+        streaming: bool = False,
     ) -> Accepted:
         """Post a text message. ``client_id`` is the idempotency key; one is made up if
-        not given."""
+        not given. With ``streaming`` the message stays open: grow it with
+        `update_message` and finish it with ``done`` (`stream` wraps both)."""
         key = client_id or new_key()
         draft = text_draft(text, thread_id=thread_id, correlation_id=correlation_id, client_id=key)
-        return await self.send_message(room, draft, idempotency_key=key)
+        return await self.send_message(room, draft, idempotency_key=key, streaming=True if streaming else None)
+
+    def stream(
+        self, room: RoomId, *, thread_id: str | None = None, correlation_id: MessageId | None = None
+    ) -> ReplyStream:
+        """A reply written in parts over REST: `ReplyStream.append` as chunks come, then
+        `ReplyStream.finish`. Readers see each change as an ``edited`` frame. In an agent
+        handler, `Context.stream` prefers the socket."""
+        return ReplyStream(RestStream(self, room, correlation_id=correlation_id, thread_id=thread_id))
 
     def iter_messages(self, room: RoomId, *, after: int = 0, page_size: int = 100) -> AsyncIterator[Envelope]:
         """A room's messages after ``after`` (a ``seq``), oldest first, across pages."""
