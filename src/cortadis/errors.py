@@ -41,3 +41,12 @@ class Unauthenticated(CortadisError):
 
     def __init__(self, message: str = "the token was revoked, or the agent was stopped") -> None:
         super().__init__(ErrorCode.UNAUTHENTICATED, message, status=401)
+
+
+class NotConnected(CortadisError):
+    """The socket is down (it reconnects by itself), or dropped before the server answered.
+    The frame was not sent, or its answer was lost: a send with the same ``client_id`` is
+    safe to repeat, an ``append`` is not."""
+
+    def __init__(self, message: str = "the socket is not connected") -> None:
+        super().__init__(ErrorCode.UNAVAILABLE, message)

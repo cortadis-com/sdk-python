@@ -8,11 +8,13 @@ from ._generated.models import Envelope, ErrorCode, RequestStatus, Trust
 from ._http import RetryPolicy
 from ._version import __version__
 from .agent import Agent, Context, LetterEvent, MessageEvent, RequestEvent
-from .client import Client, SyncClient, paginate, paginate_sync, text_draft
+from .client import Client, SyncClient, Tokens, paginate, paginate_sync, text_draft
 from .env import LOCAL, PRODUCTION, STAGING, Environment
-from .errors import ConnectionLost, CortadisError, Unauthenticated
+from .errors import ConnectionLost, CortadisError, NotConnected, Unauthenticated
 from .ids import (
     AgentId,
+    ApiKeyId,
+    AppId,
     ArtifactId,
     ConsentId,
     FactId,
@@ -31,7 +33,9 @@ from .ids import (
     TaskId,
     TokenId,
 )
+from .owner import Owner
 from .realtime import Realtime
+from .stream import ReplyStream, StreamFinished
 
 __all__ = [
     "LOCAL",
@@ -47,11 +51,16 @@ __all__ = [
     "ErrorCode",
     "LetterEvent",
     "MessageEvent",
+    "NotConnected",
+    "Owner",
     "Realtime",
+    "ReplyStream",
     "RequestEvent",
     "RequestStatus",
     "RetryPolicy",
+    "StreamFinished",
     "SyncClient",
+    "Tokens",
     "Trust",
     "Unauthenticated",
     "__version__",
@@ -59,6 +68,8 @@ __all__ = [
     "paginate_sync",
     "text_draft",
     "AgentId",
+    "ApiKeyId",
+    "AppId",
     "ArtifactId",
     "ConsentId",
     "FactId",
