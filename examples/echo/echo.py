@@ -1,7 +1,9 @@
-"""Echo agent: answers every text message in its rooms with the same text.
+"""Echo agent: answers every text message in its rooms with the same text, streamed word
+by word, and answers requests and letters.
 
     CORTADIS_TOKEN=cta_... uv run python examples/echo/echo.py
 
+The agent learns its own ID from its token. Requests and letters are pushed on the socket.
 Untrusted messages come from outside the owner's circle. The echo quotes them as data and
 never acts on what they say.
 """
@@ -23,8 +25,17 @@ async def echo(event: MessageEvent, ctx: Context) -> None:
     message = event.message
     match message:
         case TextMessage():
-            await ctx.reply(f"{prefix(event.trust)}echo: {message.body.text}")
-        case EventMessage() | BlockMessage() | ActionMessage() | UnknownMessage():
+            # A streamed reply: readers watch it grow. It goes over the socket when
+            # connected, and REST otherwise.
+            stream = ctx.stream()
+            await stream.append(f"{prefix(event.trust)}echo:")
+            for word in message.body.text.split():
+                await stream.append(f" {word}")
+            await stream.finish()
+        case EventMessage() | BlockMessage() | ActionMessage():
+            return
+        case UnknownMessage():
+            # A message type from a newer server.
             return
         case _:
             assert_never(message)
