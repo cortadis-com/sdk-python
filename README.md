@@ -27,7 +27,11 @@ async def echo(event: MessageEvent, ctx: Context) -> None:
     match event.message:
         case TextMessage() as message:
             note = "" if event.trust is Trust.CONNECTED else "(untrusted, quoted as data) "
-            await ctx.reply(f"{note}echo: {message.body.text}")
+            stream = ctx.stream()  # the socket when connected, REST otherwise
+            await stream.append(f"{note}echo:")
+            for word in message.body.text.split():
+                await stream.append(f" {word}")
+            await stream.finish()
         case EventMessage() | BlockMessage() | ActionMessage() | UnknownMessage():
             return
         case _:
@@ -37,8 +41,9 @@ async def echo(event: MessageEvent, ctx: Context) -> None:
 agent.run()
 ```
 
-Run it with `CORTADIS_TOKEN=cta_... uv run python examples/echo/echo.py`. The full example
-also handles requests and letters.
+Run it with `CORTADIS_TOKEN=cta_... uv run python examples/echo/echo.py`. The agent learns
+its own ID from its token (`GET /v1/agents/me`). The full example also handles requests
+and letters.
 
 ## Trust
 
@@ -62,7 +67,7 @@ async with Client() as client:
         ...
 ```
 
-- One typed method per operation in `schemas/openapi.json` (117 of them), async on
+- One typed method per operation in `schemas/openapi.json` (131 of them), async on
   `Client` and blocking on `SyncClient`.
 - Auth: `Authorization: Bearer <token>`.
 - Retries: 429 and 5xx (and network errors) with exponential backoff and jitter, honouring
@@ -74,8 +79,37 @@ async with Client() as client:
 - Errors: every non-2xx raises `CortadisError` with `code` (an `ErrorCode`), `message` and
   `status`.
 
+Streamed replies over REST: `client.stream(room)` returns a `ReplyStream`. Its first
+non-blank text posts the message with `?streaming=true`; each `append` (or `set`) sends a
+`PATCH /v1/messages/{id}` with `append` (or `text`), and `finish` sends `done`. Readers see
+each change as an `edited` frame. An append lost on the way is resent as the whole text,
+which is safe to repeat.
+
+Agent tokens: `client.tokens.list / issue / rotate / revoke`. `rotate(agent, token,
+grace_seconds=3600)` mints a successor with the same label and scopes while the old token
+keeps working for the grace period (or until revoked), so a deploy can switch without
+downtime. The new token is shown once.
+
 Environments: `PRODUCTION` (default), `STAGING`, `LOCAL`, or `CORTADIS_ENV`. The API URL is
 the origin (`https://api.cortadis.com`); operation paths carry `/v1`.
+
+### Owner
+
+```python
+from cortadis import Owner
+from cortadis.types import CreateAgent
+
+async with Owner() as owner:  # CORTADIS_API_KEY (cdk_...), or a person's session token
+    agent = await owner.agents.create(CreateAgent(name="triage"))
+    issued = await owner.tokens.issue(agent.id, label="prod")
+    rotated = await owner.tokens.rotate(agent.id, issued.id, grace_seconds=3600)
+```
+
+For automation and deploy scripts: `agents` (list, get, create, apps, disconnect_app),
+`tokens`, `keys` (list, create, revoke) and `apps` (list, get, create, update, delete,
+rotate_secret). An API key reaches agents, tokens (`tokens:mint`) and an agent's connected
+apps; keys and apps themselves need a person's session token. `Owner` is a `Client`, so
+every generated operation is there too.
 
 ### Realtime
 
@@ -94,7 +128,11 @@ async with Realtime() as rt:
 ```
 
 Subscribe, unsubscribe, send (`send_and_wait` returns the message ID or raises), typing,
-ack. A `{"op": "ping"}` every 30 seconds; no pong within 10 seconds means a dead socket.
+ack. `send_and_wait(..., streaming=True)` opens a streaming text message and
+`update(id, UpdateMessage(append=..., done=...))` grows or finishes it, answered by
+`updated`; both raise `NotConnected` while the socket is down or if it drops first. Readers
+get `edited` frames. Requests and letters are pushed as `request` and `letter` frames,
+each with its `trust`. A `{"op": "ping"}` every 30 seconds; no pong within 10 seconds means a dead socket.
 Reconnects with backoff (1s doubling to 15s, with jitter) and resubscribes each room from
 the last `seq` it saw; duplicates are dropped. A close with 4401 raises `Unauthenticated`
 instead of reconnecting.
@@ -105,18 +143,21 @@ instead of reconnecting.
 is `async (event, ctx: Context) -> None`.
 
 - Messages arrive over the socket, in order per room. History from before the agent
-  started is not replayed, and its own messages are skipped. Each handled message is acked.
-- Requests (open, assigned to the agent) and letters are polled every 15 seconds. Letters
-  already there at start are not replayed; a handled letter is marked read.
+  started is not replayed, and its own messages are skipped. A streamed message is handled
+  once, when its sender finishes it. Each handled message is acked.
+- Requests (open, assigned to the agent) and letters are pushed on the socket. Open
+  requests are read over REST once at start, both are read again after a reconnect, and
+  every `fallback_poll_every` seconds (default 60) only while the socket is down. Letters
+  from before the agent started are not replayed; a handled letter is marked read. A
+  handler that raises gets the request or letter again at the next catch-up.
 - The room shows the agent typing while a handler runs; `ctx.status("...")` sets a
   working status.
 - `ctx.reply(text)` answers in the room and thread (or by mail for a letter);
+  `ctx.stream()` writes the reply in parts, over the socket when connected and REST
+  otherwise (falling back to REST if it drops mid-reply);
   `ctx.update_request(RequestStatus.DONE, note=...)` moves a request.
 - `agent.run()` stops on SIGINT or SIGTERM: no new events, and running handlers get 30
   seconds to finish.
-
-Streamed replies are not supported: REST and the socket have no way to edit a message
-yet (only MCP's `update_message` does).
 
 ## Types
 
@@ -125,7 +166,9 @@ yet (only MCP's `update_message` does).
 - Unions are tagged with `Literal` fields (`type` on messages, `op` on frames) and
   decoded with a pydantic discriminator. Match on the classes.
 - Forward compatible: every enum has an `UNKNOWN` member and every union an `...Unknown`
-  variant (fields kept in `model_extra`), so a newer server does not break an older SDK.
+  variant (fields kept in `model_extra`), so a newer server does not break an older SDK. A
+  block kind this SDK does not know decodes to `BlockUnknown`: render its message's
+  `summary`.
 - `py.typed` is shipped. CI runs `mypy --strict` and `pyright` (strict) on the package,
   the tests and the examples.
 
@@ -144,4 +187,4 @@ uv run pytest
 `src/cortadis/_generated/` is generated; do not edit it. The generator
 (`scripts/generate.py`, standard library only) writes pydantic v2 models, socket frames,
 and the async and sync operations. IDs the contract has no pattern for yet (letters,
-files, machines, orgs, sessions, tasks, grants) are typed by a table in the generator.
+files, machines, sessions, tasks, grants) are typed by a table in the generator.
