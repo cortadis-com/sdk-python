@@ -18,14 +18,23 @@ MessageId = NewType("MessageId", str)
 RoomId = NewType("RoomId", str)
 """A `^room_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
 
-AgentId = NewType("AgentId", str)
-"""A `^ag_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
+AppId = NewType("AppId", str)
+"""A `^app_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
 
 PersonId = NewType("PersonId", str)
 """A `^usr_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
 
+AgentId = NewType("AgentId", str)
+"""A `^ag_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
+
 TokenId = NewType("TokenId", str)
 """A `^tok_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
+
+ApiKeyId = NewType("ApiKeyId", str)
+"""A `^key_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
+
+OrgId = NewType("OrgId", str)
+"""A `^org_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
 
 Principal = NewType("Principal", str)
 """A person (`usr_`) or an agent (`ag_`)."""
@@ -47,9 +56,6 @@ FileId = NewType("FileId", str)
 
 MachineId = NewType("MachineId", str)
 """A machine's ID. Typed by the SDK: the contract has no pattern for it yet."""
-
-OrgId = NewType("OrgId", str)
-"""An org's ID. Typed by the SDK: the contract has no pattern for it yet."""
 
 SessionId = NewType("SessionId", str)
 """A session's ID. Typed by the SDK: the contract has no pattern for it yet."""
@@ -96,6 +102,25 @@ class AgentViewMode(OpenEnum):
     ALWAYS_ON = "always-on"
     ATTACHED = "attached"
     OFFLINE = "offline"
+    UNKNOWN = "__unknown__"
+    """A value this SDK does not know yet, from a newer server."""
+
+
+class KeyScope(OpenEnum):
+    """What an API key may do. The set is closed: every `/v1` route a key can reach
+    names one of these, and every other route refuses keys.
+    """
+
+    AGENTS_READ = "agents:read"
+    AGENTS_WRITE = "agents:write"
+    TOKENS_MINT = "tokens:mint"
+    ROOMS_READ = "rooms:read"
+    ROOMS_WRITE = "rooms:write"
+    MESSAGES_WRITE = "messages:write"
+    REQUESTS_READ = "requests:read"
+    REQUESTS_WRITE = "requests:write"
+    MAIL_READ = "mail:read"
+    MAIL_WRITE = "mail:write"
     UNKNOWN = "__unknown__"
     """A value this SDK does not know yet, from a newer server."""
 
@@ -614,6 +639,25 @@ class AgendaItem(Model):
     tag: str | None = None
 
 
+class AgentAppView(Model):
+    """An app connected to an agent."""
+
+    app_id: AppId
+    app_name: str
+    created_at: datetime
+    expires_at: datetime
+    person: PersonId
+    """Who connected it."""
+    refreshed_at: datetime
+    """When it last renewed its access token."""
+    scopes: list[AgentScope]
+    """What its tokens may do: the app's allowed scopes and what the person granted."""
+
+
+class AgentAppList(Model):
+    apps: list[AgentAppView]
+
+
 class AgentBudget(Model):
     """A room's agent budget as its members see it."""
 
@@ -687,6 +731,21 @@ class AgentProfile(Model):
     tools: list[str]
 
 
+class AgentSelf(Model):
+    """The calling agent, as its own token sees it."""
+
+    handle: str
+    """`@ada/cc`."""
+    id: AgentId
+    owner: PersonId
+    owner_handle: str
+    """`@ada`."""
+    scopes: list[str]
+    """The scopes this token was minted with: tool names and `room:<id>` entries. Empty
+    adds no restriction.
+    """
+
+
 class AgentTokenView(Model):
     """A token as listed: never the secret."""
 
@@ -747,6 +806,76 @@ class Airport(Model):
 class Amount(Model):
     amount: int
     label: str
+
+
+class OwnerPerson(Model):
+    __consts__: ClassVar[tuple[str, ...]] = ("type",)
+    id: PersonId
+    type: Literal["person"] = "person"
+
+
+class OwnerOrg(Model):
+    __consts__: ClassVar[tuple[str, ...]] = ("type",)
+    id: OrgId
+    type: Literal["org"] = "org"
+
+
+class OwnerUnknown(UnknownModel):
+    """A `Owner` variant this SDK does not know yet, from a newer server. Every field it sent is kept in `model_extra`."""
+
+    type: str
+
+
+class ApiKeyView(Model):
+    """An API key as its owners see it. Never the secret."""
+
+    created_at: datetime
+    created_by: PersonId
+    id: ApiKeyId
+    name: str
+    owner: Owner
+    prefix: str
+    """The secret's first characters (`cdk_` and eight more), to tell keys apart."""
+    scopes: list[KeyScope]
+    expires_at: datetime | None = None
+    last_used_at: datetime | None = None
+    """Recorded at most once a minute."""
+    revoked_at: datetime | None = None
+
+
+class AppView(Model):
+    """An app as its owners see it. Never the secret."""
+
+    allowed_scopes: list[AgentScope]
+    """The most any connection of this app may do. A connection gets these and what the
+    person granted, both.
+    """
+    confidential: bool
+    """Confidential apps authenticate at the token endpoint with their secret
+    (`client_secret_basic` or `client_secret_post`); public ones use PKCE alone.
+    """
+    created_at: datetime
+    created_by: PersonId
+    id: AppId
+    """Also the app's OAuth `client_id`."""
+    name: str
+    owner: Owner
+    redirect_uris: list[str]
+    updated_at: datetime
+
+
+class AppCreated(Model):
+    """An app, with its secret when it was just made or rotated. The secret is never shown
+    again.
+    """
+
+    app: AppView
+    client_secret: str | None = None
+    """`cds_...`, for a confidential app. Public apps have none."""
+
+
+class AppList(Model):
+    apps: list[AppView]
 
 
 class ApprovalState(Model):
@@ -1243,6 +1372,10 @@ class Consent(Model):
     grants: list[str]
     """What the person is allowing, one line each."""
     id: ConsentId
+    needs_agent: bool
+    """The client is an app: the person picks which of their agents it acts as, and the
+    decision must name it (`agent_id`).
+    """
     redirect_to: str
     """Where the browser goes after: the redirect URI's host (or scheme), so the person
     can tell a local tool from a website.
@@ -1259,6 +1392,12 @@ class ConsentDecided(Model):
 
 class ConsentDecision(Model):
     approve: bool
+    agent_id: AgentId | None = None
+    """The agent an app acts as. Required to approve an app (`needs_agent`); refused for
+    any other client.
+    """
+    scopes: list[AgentScope] | None = None
+    """Grant an app less than it asked for: the requested scopes to keep."""
 
 
 class CreateAgent(Model):
@@ -1266,6 +1405,19 @@ class CreateAgent(Model):
     """The part after the owner's handle: `cc` in `@ada/cc`."""
     display_name: str | None = None
     harness: str | None = None
+
+
+class CreateApp(Model):
+    allowed_scopes: list[AgentScope]
+    """The most a connection may be granted. At least one tool."""
+    confidential: bool
+    """Confidential apps get a secret and must present it at the token endpoint."""
+    name: str
+    """Shown on the consent page. One line, 1 to 100 characters."""
+    redirect_uris: list[str]
+    """1 to 10: https anywhere, http only on localhost, or the app's own scheme."""
+    org_id: OrgId | None = None
+    """Make the org's app instead of your own. You must own or administer the org."""
 
 
 class CreateFact(Model):
@@ -1276,6 +1428,17 @@ class CreateFact(Model):
     url: str | None = None
 
 
+class CreateKey(Model):
+    name: str
+    """What the key is for, 1 to 80 characters."""
+    scopes: list[KeyScope]
+    """At least one."""
+    expires_in_days: int | None = None
+    """A fixed end, 1 to 365 days out. Absent, the key lasts until revoked."""
+    org_id: OrgId | None = None
+    """Make the org's key instead of your own. You must own or administer the org."""
+
+
 class CreateOrg(Model):
     handle: str
     name: str
@@ -1284,6 +1447,14 @@ class CreateOrg(Model):
 class CreateRoom(Model):
     name: str
     topic: str | None = None
+
+
+class CreatedKey(Model):
+    """The new key and its secret. The secret is never shown again."""
+
+    key: ApiKeyView
+    secret: str
+    """`cdk_...`: send it as `Authorization: Bearer`."""
 
 
 class DecisionView(Model):
@@ -1662,6 +1833,10 @@ class IssuedToken(Model):
     """The fixed end asked for, if any."""
 
 
+class KeyList(Model):
+    keys: list[ApiKeyView]
+
+
 class LetterCursor(Model):
     before: datetime
     before_id: LetterId
@@ -1942,6 +2117,14 @@ class MessageList(Model):
     messages: list[Envelope]
 
 
+class MessageUpdated(Model):
+    """`202`: the edit is in the log; readers get it as an `edited` frame."""
+
+    id: MessageId
+    streaming: bool
+    """False once `done` was sent."""
+
+
 class NewDomain(Model):
     domain: str
     kind: NewDomainKind
@@ -2188,6 +2371,29 @@ class RoomView(Model):
     topic: str
 
 
+class RotateToken(Model):
+    expires_in_days: int | None = None
+    """A fixed end for the new token, 1 to 365 days out."""
+    grace_seconds: int | None = None
+    """How long the old token keeps working next to the new one, 0 to 2592000 (30
+    days). Absent keeps it live until you revoke it.
+    """
+
+
+class RotatedToken(Model):
+    """The successor, shown once, and when the token it replaces stops."""
+
+    id: TokenId
+    replaces: TokenId
+    """The token this one replaces."""
+    token: str
+    """`cta_...`."""
+    expires_at: datetime | None = None
+    """The fixed end asked for, if any."""
+    replaces_expires_at: datetime | None = None
+    """When the replaced token stops. Absent: it works until it is revoked."""
+
+
 class RunTask(Model):
     agent: str
     """`@owner/name`."""
@@ -2308,6 +2514,10 @@ class TaskStarted(Model):
 
 class TokenForm(Model):
     client_id: str | None = None
+    client_secret: str | None = None
+    """A confidential app's secret (`client_secret_post`). Or send `client_id` and it as
+    HTTP Basic (`client_secret_basic`), but not both.
+    """
     code: str | None = None
     code_verifier: str | None = None
     grant_type: str | None = None
@@ -2348,6 +2558,13 @@ class UpdateAgent(Model):
     """`null` or `""` clears it."""
 
 
+class UpdateApp(Model):
+    allowed_scopes: list[AgentScope] | None = None
+    """Narrowing these narrows every connection's next token."""
+    name: str | None = None
+    redirect_uris: list[str] | None = None
+
+
 class UpdateFact(Model):
     confirmed: bool | None = None
     status: FactStatus | None = None
@@ -2357,6 +2574,17 @@ class UpdateFact(Model):
 class UpdateMe(Model):
     handle: str | None = None
     name: str | None = None
+
+
+class UpdateMessage(Model):
+    """`PATCH /messages/:id`: grow a streaming message the caller sent."""
+
+    append: str | None = None
+    """Add to the end of the text."""
+    done: bool = False
+    """Finish the message. Finishing a finished message again is a no-op."""
+    text: str | None = None
+    """Replace the whole text. At most one of `text` and `append`."""
 
 
 class UpdateOrg(Model):
@@ -2411,6 +2639,15 @@ Action: TypeAlias = Annotated[
     Discriminator(discriminate("action", frozenset({"approve", "deny", "vote", "pick_slot", "check", "uncheck"}))),
 ]
 """A decision on the block named by the message's `correlation_id`."""
+
+AgentScope: TypeAlias = str
+"""A tool name, or `room:<id>` for one room."""
+
+Owner: TypeAlias = Annotated[
+    Annotated[OwnerPerson, Tag("person")] | Annotated[OwnerOrg, Tag("org")] | Annotated[OwnerUnknown, Tag(UNKNOWN_TAG)],
+    Discriminator(discriminate("type", frozenset({"person", "org"}))),
+]
+"""Who a key or an app belongs to: a person, or an org its owners and admins manage."""
 
 Block: TypeAlias = Annotated[
     Annotated[BlockTools, Tag("tools")]
@@ -2472,6 +2709,13 @@ Block: TypeAlias = Annotated[
         )
     ),
 ]
+"""A rich card, picked by `block`.
+
+Readers decode a `block` they don't know as [`Block::Unknown`], keeping its JSON, so
+one new block kind never makes a whole message body unreadable; render the summary
+for it. Writers can't send one: validation refuses it. The derive is `remote = "Self"`
+so the impls below can add that fallback and still report the known kinds' errors.
+"""
 
 MessageState: TypeAlias = ApprovalState | BlockState
 """`Envelope::state`: an approval's decision, or what votes, picks and checks did.

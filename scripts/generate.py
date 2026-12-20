@@ -45,7 +45,6 @@ EXTRA_IDS = {
     "LetterId": "A letter's ID.",
     "FileId": "A file's ID.",
     "MachineId": "A machine's ID.",
-    "OrgId": "An org's ID.",
     "SessionId": "A session's ID.",
     "TaskId": "A task's ID.",
     "GrantId": "A connected app's grant ID.",
@@ -512,6 +511,13 @@ class Module:
             return name
         variants = schema.get("anyOf") or schema.get("oneOf")
         if variants and "properties" not in schema and "discriminator" not in schema:
+            strings = [v for v in variants if v.get("type") != "null"]
+            if all(types_of(v) == ["string"] and "$ref" not in v for v in strings) and any(
+                not self.is_enum(v) for v in strings
+            ):
+                # Known values or any other string (`AgentScope`: a tool name or
+                # `room:<id>`): a plain `str`, so an open enum cannot swallow the rest.
+                return "str" + (" | None" if len(strings) < len(variants) else "")
             parts: list[str] = []
             for i, v in enumerate(variants):
                 if v.get("type") == "null":
