@@ -16,12 +16,19 @@ from .models import (
     ActivityList,
     AddMember,
     Addresses,
+    AgentAppList,
     AgentBudget,
     AgentId,
     AgentList,
     AgentProfile,
+    AgentSelf,
     AgentView,
+    ApiKeyId,
+    AppCreated,
+    AppId,
+    AppList,
     ApproveDevice,
+    AppView,
     ArtifactList,
     AuthorizationServer,
     BeginUpload,
@@ -34,7 +41,10 @@ from .models import (
     ConsentDecision,
     ConsentId,
     CreateAgent,
+    CreateApp,
+    CreatedKey,
     CreateFact,
+    CreateKey,
     CreateOrg,
     CreateRoom,
     DecisionList,
@@ -55,6 +65,7 @@ from .models import (
     Interject,
     IssuedToken,
     IssueToken,
+    KeyList,
     LetterId,
     LetterList,
     LetterSent,
@@ -74,6 +85,7 @@ from .models import (
     MessageDraft,
     MessageId,
     MessageList,
+    MessageUpdated,
     NewDomain,
     NewMachine,
     NewRoute,
@@ -103,6 +115,8 @@ from .models import (
     RoomId,
     RoomList,
     RoomView,
+    RotatedToken,
+    RotateToken,
     RouteView,
     RunnerBody,
     RunnerView,
@@ -124,8 +138,10 @@ from .models import (
     TypingBody,
     UpBody,
     UpdateAgent,
+    UpdateApp,
     UpdateFact,
     UpdateMe,
+    UpdateMessage,
     UpdateOrg,
     UpdateRequest,
     UpdateRoom,
@@ -140,10 +156,15 @@ _A_Action: TypeAdapter[Action] = TypeAdapter(Action)
 _A_ActivityList: TypeAdapter[ActivityList] = TypeAdapter(ActivityList)
 _A_AddMember: TypeAdapter[AddMember] = TypeAdapter(AddMember)
 _A_Addresses: TypeAdapter[Addresses] = TypeAdapter(Addresses)
+_A_AgentAppList: TypeAdapter[AgentAppList] = TypeAdapter(AgentAppList)
 _A_AgentBudget: TypeAdapter[AgentBudget] = TypeAdapter(AgentBudget)
 _A_AgentList: TypeAdapter[AgentList] = TypeAdapter(AgentList)
 _A_AgentProfile: TypeAdapter[AgentProfile] = TypeAdapter(AgentProfile)
+_A_AgentSelf: TypeAdapter[AgentSelf] = TypeAdapter(AgentSelf)
 _A_AgentView: TypeAdapter[AgentView] = TypeAdapter(AgentView)
+_A_AppCreated: TypeAdapter[AppCreated] = TypeAdapter(AppCreated)
+_A_AppList: TypeAdapter[AppList] = TypeAdapter(AppList)
+_A_AppView: TypeAdapter[AppView] = TypeAdapter(AppView)
 _A_ApproveDevice: TypeAdapter[ApproveDevice] = TypeAdapter(ApproveDevice)
 _A_ArtifactList: TypeAdapter[ArtifactList] = TypeAdapter(ArtifactList)
 _A_AuthorizationServer: TypeAdapter[AuthorizationServer] = TypeAdapter(AuthorizationServer)
@@ -156,9 +177,12 @@ _A_Consent: TypeAdapter[Consent] = TypeAdapter(Consent)
 _A_ConsentDecided: TypeAdapter[ConsentDecided] = TypeAdapter(ConsentDecided)
 _A_ConsentDecision: TypeAdapter[ConsentDecision] = TypeAdapter(ConsentDecision)
 _A_CreateAgent: TypeAdapter[CreateAgent] = TypeAdapter(CreateAgent)
+_A_CreateApp: TypeAdapter[CreateApp] = TypeAdapter(CreateApp)
 _A_CreateFact: TypeAdapter[CreateFact] = TypeAdapter(CreateFact)
+_A_CreateKey: TypeAdapter[CreateKey] = TypeAdapter(CreateKey)
 _A_CreateOrg: TypeAdapter[CreateOrg] = TypeAdapter(CreateOrg)
 _A_CreateRoom: TypeAdapter[CreateRoom] = TypeAdapter(CreateRoom)
+_A_CreatedKey: TypeAdapter[CreatedKey] = TypeAdapter(CreatedKey)
 _A_DecisionList: TypeAdapter[DecisionList] = TypeAdapter(DecisionList)
 _A_DeviceAuthorization: TypeAdapter[DeviceAuthorization] = TypeAdapter(DeviceAuthorization)
 _A_DirectoryHit: TypeAdapter[DirectoryHit] = TypeAdapter(DirectoryHit)
@@ -174,6 +198,7 @@ _A_IntegrationList: TypeAdapter[IntegrationList] = TypeAdapter(IntegrationList)
 _A_Interject: TypeAdapter[Interject] = TypeAdapter(Interject)
 _A_IssueToken: TypeAdapter[IssueToken] = TypeAdapter(IssueToken)
 _A_IssuedToken: TypeAdapter[IssuedToken] = TypeAdapter(IssuedToken)
+_A_KeyList: TypeAdapter[KeyList] = TypeAdapter(KeyList)
 _A_LetterList: TypeAdapter[LetterList] = TypeAdapter(LetterList)
 _A_LetterSent: TypeAdapter[LetterSent] = TypeAdapter(LetterSent)
 _A_MachineList: TypeAdapter[MachineList] = TypeAdapter(MachineList)
@@ -189,6 +214,7 @@ _A_MemoryList: TypeAdapter[MemoryList] = TypeAdapter(MemoryList)
 _A_MentionList: TypeAdapter[MentionList] = TypeAdapter(MentionList)
 _A_MessageDraft: TypeAdapter[MessageDraft] = TypeAdapter(MessageDraft)
 _A_MessageList: TypeAdapter[MessageList] = TypeAdapter(MessageList)
+_A_MessageUpdated: TypeAdapter[MessageUpdated] = TypeAdapter(MessageUpdated)
 _A_NewDomain: TypeAdapter[NewDomain] = TypeAdapter(NewDomain)
 _A_NewMachine: TypeAdapter[NewMachine] = TypeAdapter(NewMachine)
 _A_NewRoute: TypeAdapter[NewRoute] = TypeAdapter(NewRoute)
@@ -211,6 +237,8 @@ _A_Revoked: TypeAdapter[Revoked] = TypeAdapter(Revoked)
 _A_RoomDetail: TypeAdapter[RoomDetail] = TypeAdapter(RoomDetail)
 _A_RoomList: TypeAdapter[RoomList] = TypeAdapter(RoomList)
 _A_RoomView: TypeAdapter[RoomView] = TypeAdapter(RoomView)
+_A_RotateToken: TypeAdapter[RotateToken] = TypeAdapter(RotateToken)
+_A_RotatedToken: TypeAdapter[RotatedToken] = TypeAdapter(RotatedToken)
 _A_RouteView: TypeAdapter[RouteView] = TypeAdapter(RouteView)
 _A_RunTask: TypeAdapter[RunTask] = TypeAdapter(RunTask)
 _A_RunnerBody: TypeAdapter[RunnerBody] = TypeAdapter(RunnerBody)
@@ -229,8 +257,10 @@ _A_Tokens: TypeAdapter[Tokens] = TypeAdapter(Tokens)
 _A_TypingBody: TypeAdapter[TypingBody] = TypeAdapter(TypingBody)
 _A_UpBody: TypeAdapter[UpBody] = TypeAdapter(UpBody)
 _A_UpdateAgent: TypeAdapter[UpdateAgent] = TypeAdapter(UpdateAgent)
+_A_UpdateApp: TypeAdapter[UpdateApp] = TypeAdapter(UpdateApp)
 _A_UpdateFact: TypeAdapter[UpdateFact] = TypeAdapter(UpdateFact)
 _A_UpdateMe: TypeAdapter[UpdateMe] = TypeAdapter(UpdateMe)
+_A_UpdateMessage: TypeAdapter[UpdateMessage] = TypeAdapter(UpdateMessage)
 _A_UpdateOrg: TypeAdapter[UpdateOrg] = TypeAdapter(UpdateOrg)
 _A_UpdateRequest: TypeAdapter[UpdateRequest] = TypeAdapter(UpdateRequest)
 _A_UpdateRoom: TypeAdapter[UpdateRoom] = TypeAdapter(UpdateRoom)
@@ -334,6 +364,13 @@ class AsyncOperations:
         )
         return _A_AgentView.validate_json(response.content)
 
+    async def get_agent_self(self) -> AgentSelf:
+        """`GET /v1/agents/me`: `GET /v1/agents/me`: who an agent token belongs to, and what it may do. Agent tokens
+        only; a person uses `GET /v1/me`.
+        """
+        response = await self._http.request("GET", "/v1/agents/me")
+        return _A_AgentSelf.validate_json(response.content)
+
     async def get_agent(self, id: AgentId) -> AgentView:
         """`GET /v1/agents/{id}`: Get agent
 
@@ -361,6 +398,23 @@ class AsyncOperations:
         """
         response = await self._http.request("GET", f"/v1/agents/{_path(id)}/address")
         return _A_Addresses.validate_json(response.content)
+
+    async def list_agent_apps(self, id: AgentId) -> AgentAppList:
+        """`GET /v1/agents/{id}/apps`: The apps connected to one of your agents.
+
+        id: The agent.
+        """
+        response = await self._http.request("GET", f"/v1/agents/{_path(id)}/apps")
+        return _A_AgentAppList.validate_json(response.content)
+
+    async def disconnect_agent_app(self, id: AgentId, app_id: AppId) -> None:
+        """`DELETE /v1/agents/{id}/apps/{app_id}`: Disconnect an app from one of your agents: its tokens stop working at once.
+
+        id: The agent.
+
+        app_id: The app.
+        """
+        await self._http.request("DELETE", f"/v1/agents/{_path(id)}/apps/{_path(app_id)}")
 
     async def list_decisions(self, id: AgentId) -> DecisionList:
         """`GET /v1/agents/{id}/decisions`: `GET /v1/agents/:id/decisions`: allows and denies, newest first. Owner only.
@@ -585,6 +639,24 @@ class AsyncOperations:
         """
         await self._http.request("DELETE", f"/v1/agents/{_path(id)}/tokens/{_path(token_id)}")
 
+    async def rotate_token(self, id: AgentId, token_id: TokenId, *, body: RotateToken | None = None) -> RotatedToken:
+        """`POST /v1/agents/{id}/tokens/{token_id}/rotate`: `POST /agents/:id/tokens/:token_id/rotate`: a new token with the old one's label and
+        scopes, while the old one keeps working, so a deploy can switch without downtime. The
+        old one stops after `grace_seconds`, or when it is revoked.
+
+        id: The agent.
+
+        token_id: The token to replace.
+        """
+        response = await self._http.request(
+            "POST",
+            f"/v1/agents/{_path(id)}/tokens/{_path(token_id)}/rotate",
+            json=None
+            if body is None
+            else _A_RotateToken.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RotatedToken.validate_json(response.content)
+
     async def start_agent(self, id: AgentId, *, body: UpBody | None = None) -> AgentView:
         """`POST /v1/agents/{id}/up`: `POST /agents/:id/up`: `cortadis agent up`. The agent is always-on, and a runner
         started for it, on `machine` when given.
@@ -597,6 +669,54 @@ class AsyncOperations:
             json=None if body is None else _A_UpBody.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_AgentView.validate_json(response.content)
+
+    async def list_apps(self) -> AppList:
+        """`GET /v1/apps`: Your apps and those of the orgs you own or administer."""
+        response = await self._http.request("GET", "/v1/apps")
+        return _A_AppList.validate_json(response.content)
+
+    async def create_app(self, body: CreateApp) -> AppCreated:
+        """`POST /v1/apps`: `POST /v1/apps`: `{ app, client_secret? }`. The secret is never shown again."""
+        response = await self._http.request(
+            "POST", "/v1/apps", json=_A_CreateApp.dump_python(body, mode="json", by_alias=True, exclude_unset=True)
+        )
+        return _A_AppCreated.validate_json(response.content)
+
+    async def delete_app(self, id: AppId) -> None:
+        """`DELETE /v1/apps/{id}`: Delete an app: every connection ends and its tokens stop working.
+
+        id: The app.
+        """
+        await self._http.request("DELETE", f"/v1/apps/{_path(id)}")
+
+    async def get_app(self, id: AppId) -> AppView:
+        """`GET /v1/apps/{id}`: Get app
+
+        id: The app.
+        """
+        response = await self._http.request("GET", f"/v1/apps/{_path(id)}")
+        return _A_AppView.validate_json(response.content)
+
+    async def update_app(self, id: AppId, body: UpdateApp) -> AppView:
+        """`PATCH /v1/apps/{id}`: Edit the name, redirect URIs or allowed scopes. What is given replaces what is there.
+
+        id: The app.
+        """
+        response = await self._http.request(
+            "PATCH",
+            f"/v1/apps/{_path(id)}",
+            json=_A_UpdateApp.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_AppView.validate_json(response.content)
+
+    async def rotate_app_secret(self, id: AppId) -> AppCreated:
+        """`POST /v1/apps/{id}/secret`: A new secret for a confidential app. The old one stops working at once; the new one
+        is never shown again.
+
+        id: The app.
+        """
+        response = await self._http.request("POST", f"/v1/apps/{_path(id)}/secret")
+        return _A_AppCreated.validate_json(response.content)
 
     async def finish_sign_in(
         self, *, code: str | None = None, state: str | None = None, error: str | None = None
@@ -749,6 +869,25 @@ class AsyncOperations:
         """
         await self._http.request("POST", f"/v1/integrations/{_path(kind)}")
 
+    async def list_keys(self) -> KeyList:
+        """`GET /v1/keys`: Your keys and those of the orgs you own or administer, revoked ones included."""
+        response = await self._http.request("GET", "/v1/keys")
+        return _A_KeyList.validate_json(response.content)
+
+    async def create_key(self, body: CreateKey) -> CreatedKey:
+        """`POST /v1/keys`: `POST /v1/keys`: `{ key, secret }`. The secret is never shown again."""
+        response = await self._http.request(
+            "POST", "/v1/keys", json=_A_CreateKey.dump_python(body, mode="json", by_alias=True, exclude_unset=True)
+        )
+        return _A_CreatedKey.validate_json(response.content)
+
+    async def revoke_key(self, id: ApiKeyId) -> None:
+        """`DELETE /v1/keys/{id}`: Revoke key
+
+        id: The key.
+        """
+        await self._http.request("DELETE", f"/v1/keys/{_path(id)}")
+
     async def list_machines(self) -> MachineList:
         """`GET /v1/machines`: List machines"""
         response = await self._http.request("GET", "/v1/machines")
@@ -833,6 +972,19 @@ class AsyncOperations:
         """
         response = await self._http.request("GET", "/v1/mentions", params=_query({"limit": limit}))
         return _A_MentionList.validate_json(response.content)
+
+    async def update_message(self, id: MessageId, body: UpdateMessage) -> MessageUpdated:
+        """`PATCH /v1/messages/{id}`: Replace or extend a streaming message (`POST /rooms/{id}/messages?streaming=true`),
+        or finish it with `done`. Sender only. Give `text` or `append`, `done`, or both.
+
+        id: The streaming message.
+        """
+        response = await self._http.request(
+            "PATCH",
+            f"/v1/messages/{_path(id)}",
+            json=_A_UpdateMessage.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_MessageUpdated.validate_json(response.content)
 
     async def act_on_block(self, id: MessageId, body: Action, *, idempotency_key: str | None = None) -> Accepted:
         """`POST /v1/messages/{id}/actions`: `POST /messages/:id/actions`: the body is an action (`{ "action": "vote", "option_id": "neon" }`)
@@ -1204,16 +1356,23 @@ class AsyncOperations:
         )
         return _A_MessageList.validate_json(response.content)
 
-    async def send_message(self, id: RoomId, body: MessageDraft, *, idempotency_key: str | None = None) -> Accepted:
+    async def send_message(
+        self, id: RoomId, body: MessageDraft, *, idempotency_key: str | None = None, streaming: bool | None = None
+    ) -> Accepted:
         """`POST /v1/rooms/{id}/messages`: The body is a `MessageDraft` (schemas/message.schema.json); the room comes from the path.
 
         id: The room.
 
         idempotency_key: Becomes the draft's `client_id`; must match one already set.
+
+        streaming: Text only: start a streaming message, then grow it with
+        `PATCH /v1/messages/{id}` and finish it with `done`. Readers see each change as an
+        `edited` socket frame.
         """
         response = await self._http.request(
             "POST",
             f"/v1/rooms/{_path(id)}/messages",
+            params=_query({"streaming": streaming}),
             idempotency_key=idempotency_key or _new_key(),
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
@@ -1424,6 +1583,13 @@ class SyncOperations:
         )
         return _A_AgentView.validate_json(response.content)
 
+    def get_agent_self(self) -> AgentSelf:
+        """`GET /v1/agents/me`: `GET /v1/agents/me`: who an agent token belongs to, and what it may do. Agent tokens
+        only; a person uses `GET /v1/me`.
+        """
+        response = self._http.request("GET", "/v1/agents/me")
+        return _A_AgentSelf.validate_json(response.content)
+
     def get_agent(self, id: AgentId) -> AgentView:
         """`GET /v1/agents/{id}`: Get agent
 
@@ -1451,6 +1617,23 @@ class SyncOperations:
         """
         response = self._http.request("GET", f"/v1/agents/{_path(id)}/address")
         return _A_Addresses.validate_json(response.content)
+
+    def list_agent_apps(self, id: AgentId) -> AgentAppList:
+        """`GET /v1/agents/{id}/apps`: The apps connected to one of your agents.
+
+        id: The agent.
+        """
+        response = self._http.request("GET", f"/v1/agents/{_path(id)}/apps")
+        return _A_AgentAppList.validate_json(response.content)
+
+    def disconnect_agent_app(self, id: AgentId, app_id: AppId) -> None:
+        """`DELETE /v1/agents/{id}/apps/{app_id}`: Disconnect an app from one of your agents: its tokens stop working at once.
+
+        id: The agent.
+
+        app_id: The app.
+        """
+        self._http.request("DELETE", f"/v1/agents/{_path(id)}/apps/{_path(app_id)}")
 
     def list_decisions(self, id: AgentId) -> DecisionList:
         """`GET /v1/agents/{id}/decisions`: `GET /v1/agents/:id/decisions`: allows and denies, newest first. Owner only.
@@ -1675,6 +1858,24 @@ class SyncOperations:
         """
         self._http.request("DELETE", f"/v1/agents/{_path(id)}/tokens/{_path(token_id)}")
 
+    def rotate_token(self, id: AgentId, token_id: TokenId, *, body: RotateToken | None = None) -> RotatedToken:
+        """`POST /v1/agents/{id}/tokens/{token_id}/rotate`: `POST /agents/:id/tokens/:token_id/rotate`: a new token with the old one's label and
+        scopes, while the old one keeps working, so a deploy can switch without downtime. The
+        old one stops after `grace_seconds`, or when it is revoked.
+
+        id: The agent.
+
+        token_id: The token to replace.
+        """
+        response = self._http.request(
+            "POST",
+            f"/v1/agents/{_path(id)}/tokens/{_path(token_id)}/rotate",
+            json=None
+            if body is None
+            else _A_RotateToken.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RotatedToken.validate_json(response.content)
+
     def start_agent(self, id: AgentId, *, body: UpBody | None = None) -> AgentView:
         """`POST /v1/agents/{id}/up`: `POST /agents/:id/up`: `cortadis agent up`. The agent is always-on, and a runner
         started for it, on `machine` when given.
@@ -1687,6 +1888,54 @@ class SyncOperations:
             json=None if body is None else _A_UpBody.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_AgentView.validate_json(response.content)
+
+    def list_apps(self) -> AppList:
+        """`GET /v1/apps`: Your apps and those of the orgs you own or administer."""
+        response = self._http.request("GET", "/v1/apps")
+        return _A_AppList.validate_json(response.content)
+
+    def create_app(self, body: CreateApp) -> AppCreated:
+        """`POST /v1/apps`: `POST /v1/apps`: `{ app, client_secret? }`. The secret is never shown again."""
+        response = self._http.request(
+            "POST", "/v1/apps", json=_A_CreateApp.dump_python(body, mode="json", by_alias=True, exclude_unset=True)
+        )
+        return _A_AppCreated.validate_json(response.content)
+
+    def delete_app(self, id: AppId) -> None:
+        """`DELETE /v1/apps/{id}`: Delete an app: every connection ends and its tokens stop working.
+
+        id: The app.
+        """
+        self._http.request("DELETE", f"/v1/apps/{_path(id)}")
+
+    def get_app(self, id: AppId) -> AppView:
+        """`GET /v1/apps/{id}`: Get app
+
+        id: The app.
+        """
+        response = self._http.request("GET", f"/v1/apps/{_path(id)}")
+        return _A_AppView.validate_json(response.content)
+
+    def update_app(self, id: AppId, body: UpdateApp) -> AppView:
+        """`PATCH /v1/apps/{id}`: Edit the name, redirect URIs or allowed scopes. What is given replaces what is there.
+
+        id: The app.
+        """
+        response = self._http.request(
+            "PATCH",
+            f"/v1/apps/{_path(id)}",
+            json=_A_UpdateApp.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_AppView.validate_json(response.content)
+
+    def rotate_app_secret(self, id: AppId) -> AppCreated:
+        """`POST /v1/apps/{id}/secret`: A new secret for a confidential app. The old one stops working at once; the new one
+        is never shown again.
+
+        id: The app.
+        """
+        response = self._http.request("POST", f"/v1/apps/{_path(id)}/secret")
+        return _A_AppCreated.validate_json(response.content)
 
     def finish_sign_in(self, *, code: str | None = None, state: str | None = None, error: str | None = None) -> None:
         """`GET /v1/auth/callback`: Finish sign in
@@ -1835,6 +2084,25 @@ class SyncOperations:
         """
         self._http.request("POST", f"/v1/integrations/{_path(kind)}")
 
+    def list_keys(self) -> KeyList:
+        """`GET /v1/keys`: Your keys and those of the orgs you own or administer, revoked ones included."""
+        response = self._http.request("GET", "/v1/keys")
+        return _A_KeyList.validate_json(response.content)
+
+    def create_key(self, body: CreateKey) -> CreatedKey:
+        """`POST /v1/keys`: `POST /v1/keys`: `{ key, secret }`. The secret is never shown again."""
+        response = self._http.request(
+            "POST", "/v1/keys", json=_A_CreateKey.dump_python(body, mode="json", by_alias=True, exclude_unset=True)
+        )
+        return _A_CreatedKey.validate_json(response.content)
+
+    def revoke_key(self, id: ApiKeyId) -> None:
+        """`DELETE /v1/keys/{id}`: Revoke key
+
+        id: The key.
+        """
+        self._http.request("DELETE", f"/v1/keys/{_path(id)}")
+
     def list_machines(self) -> MachineList:
         """`GET /v1/machines`: List machines"""
         response = self._http.request("GET", "/v1/machines")
@@ -1919,6 +2187,19 @@ class SyncOperations:
         """
         response = self._http.request("GET", "/v1/mentions", params=_query({"limit": limit}))
         return _A_MentionList.validate_json(response.content)
+
+    def update_message(self, id: MessageId, body: UpdateMessage) -> MessageUpdated:
+        """`PATCH /v1/messages/{id}`: Replace or extend a streaming message (`POST /rooms/{id}/messages?streaming=true`),
+        or finish it with `done`. Sender only. Give `text` or `append`, `done`, or both.
+
+        id: The streaming message.
+        """
+        response = self._http.request(
+            "PATCH",
+            f"/v1/messages/{_path(id)}",
+            json=_A_UpdateMessage.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_MessageUpdated.validate_json(response.content)
 
     def act_on_block(self, id: MessageId, body: Action, *, idempotency_key: str | None = None) -> Accepted:
         """`POST /v1/messages/{id}/actions`: `POST /messages/:id/actions`: the body is an action (`{ "action": "vote", "option_id": "neon" }`)
@@ -2288,16 +2569,23 @@ class SyncOperations:
         )
         return _A_MessageList.validate_json(response.content)
 
-    def send_message(self, id: RoomId, body: MessageDraft, *, idempotency_key: str | None = None) -> Accepted:
+    def send_message(
+        self, id: RoomId, body: MessageDraft, *, idempotency_key: str | None = None, streaming: bool | None = None
+    ) -> Accepted:
         """`POST /v1/rooms/{id}/messages`: The body is a `MessageDraft` (schemas/message.schema.json); the room comes from the path.
 
         id: The room.
 
         idempotency_key: Becomes the draft's `client_id`; must match one already set.
+
+        streaming: Text only: start a streaming message, then grow it with
+        `PATCH /v1/messages/{id}` and finish it with `done`. Readers see each change as an
+        `edited` socket frame.
         """
         response = self._http.request(
             "POST",
             f"/v1/rooms/{_path(id)}/messages",
+            params=_query({"streaming": streaming}),
             idempotency_key=idempotency_key or _new_key(),
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )

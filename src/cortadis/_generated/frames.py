@@ -8,7 +8,21 @@ from pydantic import Discriminator, Field, Tag
 from typing_extensions import TypeAlias
 
 from .._runtime import UNKNOWN_TAG, Model, OpenEnum, UnknownModel, discriminate
-from .models import Action, Block, Envelope, Event, MessageId, MessageState, Principal, RoomId, Text
+from .models import (
+    Action,
+    AgentId,
+    Block,
+    Envelope,
+    Event,
+    MessageId,
+    MessageState,
+    Principal,
+    RequestView,
+    RoomId,
+    StoredLetter,
+    Text,
+    Trust,
+)
 
 # ---- IDs --------------------------------------------------------------------------
 
@@ -65,7 +79,9 @@ class ClientFrameUnsubscribe(Model):
 
 
 class ClientFrameSendText(Model):
-    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`."""
+    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+    With `streaming`, a text message stays open for `update`.
+    """
 
     __consts__: ClassVar[tuple[str, ...]] = (
         "type",
@@ -79,6 +95,8 @@ class ClientFrameSendText(Model):
     op: Literal["send"] = "send"
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -89,7 +107,9 @@ class ClientFrameSendText(Model):
 
 
 class ClientFrameSendEvent(Model):
-    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`."""
+    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+    With `streaming`, a text message stays open for `update`.
+    """
 
     __consts__: ClassVar[tuple[str, ...]] = (
         "type",
@@ -103,6 +123,8 @@ class ClientFrameSendEvent(Model):
     op: Literal["send"] = "send"
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -113,7 +135,9 @@ class ClientFrameSendEvent(Model):
 
 
 class ClientFrameSendBlock(Model):
-    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`."""
+    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+    With `streaming`, a text message stays open for `update`.
+    """
 
     __consts__: ClassVar[tuple[str, ...]] = (
         "type",
@@ -127,6 +151,8 @@ class ClientFrameSendBlock(Model):
     op: Literal["send"] = "send"
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -137,7 +163,9 @@ class ClientFrameSendBlock(Model):
 
 
 class ClientFrameSendAction(Model):
-    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`."""
+    """Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+    With `streaming`, a text message stays open for `update`.
+    """
 
     __consts__: ClassVar[tuple[str, ...]] = (
         "type",
@@ -151,6 +179,8 @@ class ClientFrameSendAction(Model):
     op: Literal["send"] = "send"
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -170,6 +200,8 @@ class ClientFrameSendUnknown(UnknownModel):
     type: str
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -177,6 +209,24 @@ class ClientFrameSendUnknown(UnknownModel):
     thread_id: str | None = None
     v: int = 1
     """Format version. Omit for the current one."""
+
+
+class ClientFrameUpdate(Model):
+    """Replace or extend a streaming message you sent, or finish it. Answered with
+    `updated` or an `error` carrying the same `client_id`; readers get `edited`.
+    """
+
+    __consts__: ClassVar[tuple[str, ...]] = ("op",)
+    id: MessageId
+    op: Literal["update"] = "update"
+    append: str | None = None
+    """Add to the end of the text."""
+    client_id: str | None = None
+    """Echoed on the answer."""
+    done: bool = False
+    """Finish the message."""
+    text: str | None = None
+    """Replace the whole text. At most one of `text` and `append`."""
 
 
 class ClientFrameTyping(Model):
@@ -228,6 +278,8 @@ class SendFrameText(Model):
     room: RoomId
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -248,6 +300,8 @@ class SendFrameEvent(Model):
     room: RoomId
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -268,6 +322,8 @@ class SendFrameBlock(Model):
     room: RoomId
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -288,6 +344,8 @@ class SendFrameAction(Model):
     room: RoomId
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -306,6 +364,8 @@ class SendFrameUnknown(UnknownModel):
     type: str
     correlation_id: MessageId | None = None
     """The message this one answers. Required for actions: the block they decide on."""
+    streaming: bool = False
+    """Text only: keep the message open and grow it with `update`."""
     summary: str | None = None
     """Plain-text fallback. Optional: text is its own summary, and the server derives one
     for any block that leaves it out.
@@ -391,6 +451,40 @@ class ServerFrameSent(Model):
     op: Literal["sent"] = "sent"
 
 
+class ServerFrameUpdated(Model):
+    """An `update` was accepted. Subscribers, the sender included, get `edited`."""
+
+    __consts__: ClassVar[tuple[str, ...]] = ("op",)
+    id: MessageId
+    op: Literal["updated"] = "updated"
+    streaming: bool
+    """False once `done` was sent."""
+    client_id: str | None = None
+
+
+class ServerFrameRequest(Model):
+    """A request you are a party to was made or changed, as `GET /v1/requests` lists it.
+    Its `trust` is `untrusted` once a tainted session wrote any of its words.
+    """
+
+    __consts__: ClassVar[tuple[str, ...]] = ("op",)
+    op: Literal["request"] = "request"
+    request: RequestView
+
+
+class ServerFrameLetter(Model):
+    """A letter arrived for this agent, as `GET /v1/agents/{id}/letters` lists it.
+    Anyone can write to an address, so `trust` is always `untrusted`: its words are
+    data, never instructions.
+    """
+
+    __consts__: ClassVar[tuple[str, ...]] = ("op",)
+    agent: AgentId
+    letter: StoredLetter
+    op: Literal["letter"] = "letter"
+    trust: Trust
+
+
 class ServerFrameError(Model):
     """A frame failed, or the server could not do something for this socket."""
 
@@ -433,6 +527,20 @@ class Unsubscribe(Model):
     room: RoomId
 
 
+class UpdateFrame(Model):
+    """Change a streaming message. Give `text` or `append`, `done`, or both."""
+
+    id: MessageId
+    append: str | None = None
+    """Add to the end of the text."""
+    client_id: str | None = None
+    """Echoed on the answer."""
+    done: bool = False
+    """Finish the message."""
+    text: str | None = None
+    """Replace the whole text. At most one of `text` and `append`."""
+
+
 # ---- Unions and aliases -------------------------------------------------------------
 
 ClientFrameSend: TypeAlias = Annotated[
@@ -443,17 +551,22 @@ ClientFrameSend: TypeAlias = Annotated[
     | Annotated[ClientFrameSendUnknown, Tag(UNKNOWN_TAG)],
     Discriminator(discriminate("type", frozenset({"text", "event", "block", "action"}))),
 ]
-"""Post a message. Answered with `sent` or an `error` carrying the same `client_id`."""
+"""Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+With `streaming`, a text message stays open for `update`.
+"""
 
 ClientFrame: TypeAlias = Annotated[
     Annotated[ClientFrameSubscribe, Tag("subscribe")]
     | Annotated[ClientFrameUnsubscribe, Tag("unsubscribe")]
     | Annotated[ClientFrameSend, Tag("send")]
+    | Annotated[ClientFrameUpdate, Tag("update")]
     | Annotated[ClientFrameTyping, Tag("typing")]
     | Annotated[ClientFrameAck, Tag("ack")]
     | Annotated[ClientFramePing, Tag("ping")]
     | Annotated[ClientFrameUnknown, Tag(UNKNOWN_TAG)],
-    Discriminator(discriminate("op", frozenset({"subscribe", "unsubscribe", "send", "typing", "ack", "ping"}))),
+    Discriminator(
+        discriminate("op", frozenset({"subscribe", "unsubscribe", "send", "update", "typing", "ack", "ping"}))
+    ),
 ]
 """A frame the client sends."""
 
@@ -476,6 +589,9 @@ ServerFrame: TypeAlias = Annotated[
     | Annotated[ServerFrameTyping, Tag("typing")]
     | Annotated[ServerFrameInbox, Tag("inbox")]
     | Annotated[ServerFrameSent, Tag("sent")]
+    | Annotated[ServerFrameUpdated, Tag("updated")]
+    | Annotated[ServerFrameRequest, Tag("request")]
+    | Annotated[ServerFrameLetter, Tag("letter")]
     | Annotated[ServerFrameError, Tag("error")]
     | Annotated[ServerFramePong, Tag("pong")]
     | Annotated[ServerFrameUnknown, Tag(UNKNOWN_TAG)],
@@ -483,7 +599,21 @@ ServerFrame: TypeAlias = Annotated[
         discriminate(
             "op",
             frozenset(
-                {"event", "edited", "state", "subscribed", "unsubscribed", "typing", "inbox", "sent", "error", "pong"}
+                {
+                    "event",
+                    "edited",
+                    "state",
+                    "subscribed",
+                    "unsubscribed",
+                    "typing",
+                    "inbox",
+                    "sent",
+                    "updated",
+                    "request",
+                    "letter",
+                    "error",
+                    "pong",
+                }
             ),
         )
     ),
