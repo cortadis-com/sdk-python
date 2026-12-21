@@ -127,9 +127,7 @@ def test_operations_are_typed(generated: Gen) -> None:
 
 
 def test_checked_in_client_matches_the_contract() -> None:
-    repo_schemas = ROOT.parent.parent / "schemas" / "openapi.json"
-    if not repo_schemas.exists():
-        pytest.skip("not in the monorepo")
+    assert (ROOT / "schemas" / "openapi.json").exists(), "run scripts/sync-schemas"
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "generate.py"), "--check"], capture_output=True, text=True
     )
