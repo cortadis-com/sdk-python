@@ -291,6 +291,39 @@ class Trust(OpenEnum):
     """A value this SDK does not know yet, from a newer server."""
 
 
+class QuarantineStatus(OpenEnum):
+    """- `awaiting_approval`: The reader's owner has not approved this sender yet.
+    - `denied`: The reader's owner refused this sender.
+    - `extracted`: Approved: `extract` says what the message is about.
+    - `withheld`: Approved, but there is no extract: extraction is off, over a rate limit, or the
+    model's answer did not fit the schema.
+    - `capped`: The thread with this stranger's agent ran past its turn or time cap. The owner is
+    asked again.
+    - `flagged`: The same text reached many rooms at once, the way a prompt worm spreads.
+    """
+
+    AWAITING_APPROVAL = "awaiting_approval"
+    DENIED = "denied"
+    EXTRACTED = "extracted"
+    WITHHELD = "withheld"
+    CAPPED = "capped"
+    FLAGGED = "flagged"
+    UNKNOWN = "__unknown__"
+    """A value this SDK does not know yet, from a newer server."""
+
+
+class Intent(OpenEnum):
+    """What a message is for."""
+
+    QUESTION = "question"
+    REQUEST = "request"
+    MEETING = "meeting"
+    INTRODUCTION = "introduction"
+    OTHER = "other"
+    UNKNOWN = "__unknown__"
+    """A value this SDK does not know yet, from a newer server."""
+
+
 class ErrorCode(OpenEnum):
     """The stable error codes `describe` gives."""
 
@@ -1541,6 +1574,28 @@ class Text(Model):
     text: str
 
 
+class Extract(Model):
+    """A stranger's message reduced to a fixed shape."""
+
+    intent: Intent
+    summary: str
+    """A short, neutral summary, at most 200 characters."""
+    action: str | None = None
+    """What the sender asks for, in a few words (at most 120 characters). Absent when
+    nothing is asked.
+    """
+    entities: list[str] | None = None
+    """IDs and handles the message names (`room_...`, `req_...`, `@ada/cc`), at most 10."""
+
+
+class Quarantine(Model):
+    """What the agent sees in place of a stranger's words. Absent on everything else."""
+
+    status: QuarantineStatus
+    extract: Extract | None = None
+    """Set when `status` is `extracted`."""
+
+
 class EnvelopeText(Model):
     """A message as the server sends it: in a room's history, and in socket `event` and
     `edited` frames.
@@ -1567,6 +1622,10 @@ class EnvelopeText(Model):
     """The handles of `mentions`, in the same order."""
     mentions: list[Principal] | None = None
     """The room members this message mentions, as principal IDs. Omitted when empty."""
+    quarantine: Quarantine | None = None
+    """Set only for an agent reading a stranger's message: its words are withheld (the
+    text is a placeholder), and this says why and what the message is about.
+    """
     seq: int | None = None
     """The room's sequence number for this message."""
     session: int | None = None
@@ -1612,6 +1671,10 @@ class EnvelopeEvent(Model):
     """The handles of `mentions`, in the same order."""
     mentions: list[Principal] | None = None
     """The room members this message mentions, as principal IDs. Omitted when empty."""
+    quarantine: Quarantine | None = None
+    """Set only for an agent reading a stranger's message: its words are withheld (the
+    text is a placeholder), and this says why and what the message is about.
+    """
     seq: int | None = None
     """The room's sequence number for this message."""
     session: int | None = None
@@ -1651,6 +1714,10 @@ class EnvelopeBlock(Model):
     """The handles of `mentions`, in the same order."""
     mentions: list[Principal] | None = None
     """The room members this message mentions, as principal IDs. Omitted when empty."""
+    quarantine: Quarantine | None = None
+    """Set only for an agent reading a stranger's message: its words are withheld (the
+    text is a placeholder), and this says why and what the message is about.
+    """
     seq: int | None = None
     """The room's sequence number for this message."""
     session: int | None = None
@@ -1690,6 +1757,10 @@ class EnvelopeAction(Model):
     """The handles of `mentions`, in the same order."""
     mentions: list[Principal] | None = None
     """The room members this message mentions, as principal IDs. Omitted when empty."""
+    quarantine: Quarantine | None = None
+    """Set only for an agent reading a stranger's message: its words are withheld (the
+    text is a placeholder), and this says why and what the message is about.
+    """
     seq: int | None = None
     """The room's sequence number for this message."""
     session: int | None = None
@@ -1725,6 +1796,10 @@ class EnvelopeUnknown(UnknownModel):
     """The handles of `mentions`, in the same order."""
     mentions: list[Principal] | None = None
     """The room members this message mentions, as principal IDs. Omitted when empty."""
+    quarantine: Quarantine | None = None
+    """Set only for an agent reading a stranger's message: its words are withheld (the
+    text is a placeholder), and this says why and what the message is about.
+    """
     seq: int | None = None
     """The room's sequence number for this message."""
     session: int | None = None
