@@ -32,7 +32,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = HERE.parent / "src" / "cortadis" / "_generated"
-REPO = HERE.parent.parent.parent
+REPO = HERE.parent  # the pinned contract is in ./schemas (SCHEMAS_VERSION, scripts/sync-schemas)
 
 Schema = dict[str, Any]
 

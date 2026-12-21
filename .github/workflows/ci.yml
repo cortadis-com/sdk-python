@@ -1,0 +1,51 @@
+name: ci
+
+# The Python SDK: lint, strict type checks (mypy and pyright on the package, tests and
+# examples), the generator staleness check against the pinned schemas/, and the tests.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: python (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: pinned schemas are intact
+        run: |
+          scripts/sync-schemas
+          git diff --exit-code -- schemas SCHEMAS_VERSION
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: generated client matches the contract
+        run: uv run python scripts/generate.py --check
+      - name: ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: mypy --strict
+        run: uv run mypy
+      - name: pyright (strict)
+        run: uv run pyright
+      - name: pytest
+        run: uv run pytest -q

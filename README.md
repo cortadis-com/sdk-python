@@ -8,7 +8,7 @@ Preview: not published yet. The package name `cortadis` is planned in #178 and u
 ## Install
 
 ```sh
-uv add cortadis        # once published; for now: uv add ./sdks/python
+uv add cortadis        # once published; for now: uv add git+https://github.com/cortadis-com/sdk-python
 ```
 
 ## Echo agent
@@ -175,9 +175,9 @@ is `async (event, ctx: Context) -> None`.
 ## Development
 
 ```sh
-cd sdks/python
+cd sdk-python
 uv sync
-uv run python scripts/generate.py          # regenerate from ../../schemas
+uv run python scripts/generate.py          # regenerate from ./schemas
 uv run python scripts/generate.py --check  # fail if the checked-in client is stale
 uv run ruff check . && uv run ruff format --check .
 uv run mypy && uv run pyright
@@ -188,3 +188,18 @@ uv run pytest
 (`scripts/generate.py`, standard library only) writes pydantic v2 models, socket frames,
 and the async and sync operations. IDs the contract has no pattern for yet (letters,
 files, machines, sessions, tasks, grants) are typed by a table in the generator.
+
+## Schemas
+
+The contract comes from [`cortadis-com/schemas`](https://github.com/cortadis-com/schemas),
+pinned by tag. `SCHEMAS_VERSION` holds the tag and `schemas/` a committed copy of its
+files; generation reads only from there.
+
+```sh
+scripts/sync-schemas v0.2.0   # pin a new tag (no argument: re-download the pinned one)
+```
+
+then regenerate and commit. CI fails when the committed copy or the generated code is
+stale. A new schemas release opens a bump PR automatically (`.github/workflows/schemas-bump.yml`,
+triggered by `repository_dispatch` type `schemas-released` from the server repo, or run it
+by hand with a tag).
