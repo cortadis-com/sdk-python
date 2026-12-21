@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import socket
+from collections.abc import Iterable
 from typing import cast
 
 from pydantic import JsonValue
@@ -36,8 +38,11 @@ class MockSocket:
         self.url = ""
 
     async def __aenter__(self) -> MockSocket:
-        self._server = await serve(self._handle, "127.0.0.1", 0, process_request=self._check)
-        port = next(iter(self._server.sockets)).getsockname()[1]
+        server: Server = await serve(self._handle, "127.0.0.1", 0, process_request=self._check)  # pyright: ignore[reportUnknownVariableType]
+        self._server = server
+        # websockets 17 types `sockets` loosely; it is the listening sockets.
+        sockets = cast("Iterable[socket.socket]", server.sockets)  # pyright: ignore[reportUnknownMemberType]
+        port: int = next(iter(sockets)).getsockname()[1]
         self.url = f"ws://127.0.0.1:{port}/v1/socket"
         return self
 
