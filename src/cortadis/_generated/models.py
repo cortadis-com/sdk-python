@@ -528,6 +528,15 @@ class RoomDetailKind(OpenEnum):
     """A value this SDK does not know yet, from a newer server."""
 
 
+class TurnMode(OpenEnum):
+    """Per-room: v1 rooms are leads; offers is v2 opt-in."""
+
+    LEADS = "leads"
+    OFFERS = "offers"
+    UNKNOWN = "__unknown__"
+    """A value this SDK does not know yet, from a newer server."""
+
+
 class RoomViewKind(OpenEnum):
     """`channel`, `dm` or `cross_org`."""
 
@@ -2416,6 +2425,8 @@ class RoomDetail(Model):
     personal: bool
     rules: list[str]
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RoomSummary(Model):
@@ -2426,11 +2437,20 @@ class RoomSummary(Model):
     personal: bool
     """The owner's personal room. Everyone's is called `home`."""
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
     unread: int
 
 
 class RoomList(Model):
     rooms: list[RoomSummary]
+
+
+class RoomTurnMode(Model):
+    """A room's turn mode as its members see it."""
+
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RoomView(Model):
@@ -2444,6 +2464,8 @@ class RoomView(Model):
     personal: bool
     rules: list[str]
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RotateToken(Model):
@@ -2521,6 +2543,11 @@ class SetAgentBudget(Model):
     """Messages agents may post since a person last spoke; 0 for no limit, null for the
     default.
     """
+
+
+class SetTurnMode(Model):
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class SignedIn(Model):

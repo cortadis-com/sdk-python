@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Discriminator, Field, Tag
@@ -485,6 +486,17 @@ class ServerFrameLetter(Model):
     trust: Trust
 
 
+class ServerFrameOffer(Model):
+    """The thread in `room` was offered to this agent as offer `offer`, until `ends`."""
+
+    __consts__: ClassVar[tuple[str, ...]] = ("op",)
+    ends: datetime
+    offer: int
+    op: Literal["offer"] = "offer"
+    room: RoomId
+    thread: MessageId
+
+
 class ServerFrameError(Model):
     """A frame failed, or the server could not do something for this socket."""
 
@@ -592,6 +604,7 @@ ServerFrame: TypeAlias = Annotated[
     | Annotated[ServerFrameUpdated, Tag("updated")]
     | Annotated[ServerFrameRequest, Tag("request")]
     | Annotated[ServerFrameLetter, Tag("letter")]
+    | Annotated[ServerFrameOffer, Tag("offer")]
     | Annotated[ServerFrameError, Tag("error")]
     | Annotated[ServerFramePong, Tag("pong")]
     | Annotated[ServerFrameUnknown, Tag(UNKNOWN_TAG)],
@@ -611,6 +624,7 @@ ServerFrame: TypeAlias = Annotated[
                     "updated",
                     "request",
                     "letter",
+                    "offer",
                     "error",
                     "pong",
                 }
