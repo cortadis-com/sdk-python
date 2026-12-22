@@ -114,6 +114,7 @@ from .models import (
     RoomDetail,
     RoomId,
     RoomList,
+    RoomTurnMode,
     RoomView,
     RotatedToken,
     RotateToken,
@@ -125,6 +126,7 @@ from .models import (
     SessionId,
     SessionList,
     SetAgentBudget,
+    SetTurnMode,
     SignedIn,
     SocketTicket,
     TaskId,
@@ -236,6 +238,7 @@ _A_RequestView: TypeAdapter[RequestView] = TypeAdapter(RequestView)
 _A_Revoked: TypeAdapter[Revoked] = TypeAdapter(Revoked)
 _A_RoomDetail: TypeAdapter[RoomDetail] = TypeAdapter(RoomDetail)
 _A_RoomList: TypeAdapter[RoomList] = TypeAdapter(RoomList)
+_A_RoomTurnMode: TypeAdapter[RoomTurnMode] = TypeAdapter(RoomTurnMode)
 _A_RoomView: TypeAdapter[RoomView] = TypeAdapter(RoomView)
 _A_RotateToken: TypeAdapter[RotateToken] = TypeAdapter(RotateToken)
 _A_RotatedToken: TypeAdapter[RotatedToken] = TypeAdapter(RotatedToken)
@@ -246,6 +249,7 @@ _A_RunnerView: TypeAdapter[RunnerView] = TypeAdapter(RunnerView)
 _A_SendLetter: TypeAdapter[SendLetter] = TypeAdapter(SendLetter)
 _A_SessionList: TypeAdapter[SessionList] = TypeAdapter(SessionList)
 _A_SetAgentBudget: TypeAdapter[SetAgentBudget] = TypeAdapter(SetAgentBudget)
+_A_SetTurnMode: TypeAdapter[SetTurnMode] = TypeAdapter(SetTurnMode)
 _A_SignedIn: TypeAdapter[SignedIn] = TypeAdapter(SignedIn)
 _A_SocketTicket: TypeAdapter[SocketTicket] = TypeAdapter(SocketTicket)
 _A_TaskList: TypeAdapter[TaskList] = TypeAdapter(TaskList)
@@ -1377,6 +1381,26 @@ class AsyncOperations:
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_Accepted.validate_json(response.content)
+
+    async def get_turn_mode(self, id: RoomId) -> RoomTurnMode:
+        """`GET /v1/rooms/{id}/turn-mode`: `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+
+        id: The room.
+        """
+        response = await self._http.request("GET", f"/v1/rooms/{_path(id)}/turn-mode")
+        return _A_RoomTurnMode.validate_json(response.content)
+
+    async def set_turn_mode(self, id: RoomId, body: SetTurnMode) -> RoomTurnMode:
+        """`PUT /v1/rooms/{id}/turn-mode`: `PUT /rooms/:id/turn-mode`: moderators change it.
+
+        id: The room.
+        """
+        response = await self._http.request(
+            "PUT",
+            f"/v1/rooms/{_path(id)}/turn-mode",
+            json=_A_SetTurnMode.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RoomTurnMode.validate_json(response.content)
 
     async def send_typing(self, id: RoomId, *, body: TypingBody | None = None) -> None:
         """`POST /v1/rooms/{id}/typing`: `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
@@ -2590,6 +2614,26 @@ class SyncOperations:
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_Accepted.validate_json(response.content)
+
+    def get_turn_mode(self, id: RoomId) -> RoomTurnMode:
+        """`GET /v1/rooms/{id}/turn-mode`: `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+
+        id: The room.
+        """
+        response = self._http.request("GET", f"/v1/rooms/{_path(id)}/turn-mode")
+        return _A_RoomTurnMode.validate_json(response.content)
+
+    def set_turn_mode(self, id: RoomId, body: SetTurnMode) -> RoomTurnMode:
+        """`PUT /v1/rooms/{id}/turn-mode`: `PUT /rooms/:id/turn-mode`: moderators change it.
+
+        id: The room.
+        """
+        response = self._http.request(
+            "PUT",
+            f"/v1/rooms/{_path(id)}/turn-mode",
+            json=_A_SetTurnMode.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RoomTurnMode.validate_json(response.content)
 
     def send_typing(self, id: RoomId, *, body: TypingBody | None = None) -> None:
         """`POST /v1/rooms/{id}/typing`: `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
