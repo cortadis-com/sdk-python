@@ -46,6 +46,7 @@ from .models import (
     CreateFact,
     CreateKey,
     CreateOrg,
+    CreateProject,
     CreateRoom,
     DecisionList,
     DeviceAuthorization,
@@ -99,6 +100,9 @@ from .models import (
     Pings,
     PollDevice,
     Principal,
+    ProjectId,
+    ProjectList,
+    ProjectView,
     ProtectedResource,
     Providers,
     RegisterClient,
@@ -114,6 +118,7 @@ from .models import (
     RoomDetail,
     RoomId,
     RoomList,
+    RoomTurnMode,
     RoomView,
     RotatedToken,
     RotateToken,
@@ -125,6 +130,7 @@ from .models import (
     SessionId,
     SessionList,
     SetAgentBudget,
+    SetTurnMode,
     SignedIn,
     SocketTicket,
     TaskId,
@@ -143,6 +149,7 @@ from .models import (
     UpdateMe,
     UpdateMessage,
     UpdateOrg,
+    UpdateProject,
     UpdateRequest,
     UpdateRoom,
     UploadStarted,
@@ -181,6 +188,7 @@ _A_CreateApp: TypeAdapter[CreateApp] = TypeAdapter(CreateApp)
 _A_CreateFact: TypeAdapter[CreateFact] = TypeAdapter(CreateFact)
 _A_CreateKey: TypeAdapter[CreateKey] = TypeAdapter(CreateKey)
 _A_CreateOrg: TypeAdapter[CreateOrg] = TypeAdapter(CreateOrg)
+_A_CreateProject: TypeAdapter[CreateProject] = TypeAdapter(CreateProject)
 _A_CreateRoom: TypeAdapter[CreateRoom] = TypeAdapter(CreateRoom)
 _A_CreatedKey: TypeAdapter[CreatedKey] = TypeAdapter(CreatedKey)
 _A_DecisionList: TypeAdapter[DecisionList] = TypeAdapter(DecisionList)
@@ -226,6 +234,8 @@ _A_PauseBody: TypeAdapter[PauseBody] = TypeAdapter(PauseBody)
 _A_Person: TypeAdapter[Person] = TypeAdapter(Person)
 _A_Pings: TypeAdapter[Pings] = TypeAdapter(Pings)
 _A_PollDevice: TypeAdapter[PollDevice] = TypeAdapter(PollDevice)
+_A_ProjectList: TypeAdapter[ProjectList] = TypeAdapter(ProjectList)
+_A_ProjectView: TypeAdapter[ProjectView] = TypeAdapter(ProjectView)
 _A_ProtectedResource: TypeAdapter[ProtectedResource] = TypeAdapter(ProtectedResource)
 _A_Providers: TypeAdapter[Providers] = TypeAdapter(Providers)
 _A_RegisterClient: TypeAdapter[RegisterClient] = TypeAdapter(RegisterClient)
@@ -236,6 +246,7 @@ _A_RequestView: TypeAdapter[RequestView] = TypeAdapter(RequestView)
 _A_Revoked: TypeAdapter[Revoked] = TypeAdapter(Revoked)
 _A_RoomDetail: TypeAdapter[RoomDetail] = TypeAdapter(RoomDetail)
 _A_RoomList: TypeAdapter[RoomList] = TypeAdapter(RoomList)
+_A_RoomTurnMode: TypeAdapter[RoomTurnMode] = TypeAdapter(RoomTurnMode)
 _A_RoomView: TypeAdapter[RoomView] = TypeAdapter(RoomView)
 _A_RotateToken: TypeAdapter[RotateToken] = TypeAdapter(RotateToken)
 _A_RotatedToken: TypeAdapter[RotatedToken] = TypeAdapter(RotatedToken)
@@ -246,6 +257,7 @@ _A_RunnerView: TypeAdapter[RunnerView] = TypeAdapter(RunnerView)
 _A_SendLetter: TypeAdapter[SendLetter] = TypeAdapter(SendLetter)
 _A_SessionList: TypeAdapter[SessionList] = TypeAdapter(SessionList)
 _A_SetAgentBudget: TypeAdapter[SetAgentBudget] = TypeAdapter(SetAgentBudget)
+_A_SetTurnMode: TypeAdapter[SetTurnMode] = TypeAdapter(SetTurnMode)
 _A_SignedIn: TypeAdapter[SignedIn] = TypeAdapter(SignedIn)
 _A_SocketTicket: TypeAdapter[SocketTicket] = TypeAdapter(SocketTicket)
 _A_TaskList: TypeAdapter[TaskList] = TypeAdapter(TaskList)
@@ -262,6 +274,7 @@ _A_UpdateFact: TypeAdapter[UpdateFact] = TypeAdapter(UpdateFact)
 _A_UpdateMe: TypeAdapter[UpdateMe] = TypeAdapter(UpdateMe)
 _A_UpdateMessage: TypeAdapter[UpdateMessage] = TypeAdapter(UpdateMessage)
 _A_UpdateOrg: TypeAdapter[UpdateOrg] = TypeAdapter(UpdateOrg)
+_A_UpdateProject: TypeAdapter[UpdateProject] = TypeAdapter(UpdateProject)
 _A_UpdateRequest: TypeAdapter[UpdateRequest] = TypeAdapter(UpdateRequest)
 _A_UpdateRoom: TypeAdapter[UpdateRoom] = TypeAdapter(UpdateRoom)
 _A_UploadStarted: TypeAdapter[UploadStarted] = TypeAdapter(UploadStarted)
@@ -1165,6 +1178,65 @@ class AsyncOperations:
         response = await self._http.request("GET", f"/v1/profiles/{_path(owner)}/{_path(name)}")
         return _A_DirectoryHit.validate_json(response.content)
 
+    async def list_projects(self) -> ProjectList:
+        """`GET /v1/projects`: List projects"""
+        response = await self._http.request("GET", "/v1/projects")
+        return _A_ProjectList.validate_json(response.content)
+
+    async def create_project(self, body: CreateProject) -> ProjectView:
+        """`POST /v1/projects`: Create project"""
+        response = await self._http.request(
+            "POST",
+            "/v1/projects",
+            json=_A_CreateProject.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_ProjectView.validate_json(response.content)
+
+    async def delete_project(self, id: ProjectId) -> None:
+        """`DELETE /v1/projects/{id}`: Delete project
+
+        id: The project.
+        """
+        await self._http.request("DELETE", f"/v1/projects/{_path(id)}")
+
+    async def get_project(self, id: ProjectId) -> ProjectView:
+        """`GET /v1/projects/{id}`: Get project
+
+        id: The project.
+        """
+        response = await self._http.request("GET", f"/v1/projects/{_path(id)}")
+        return _A_ProjectView.validate_json(response.content)
+
+    async def update_project(self, id: ProjectId, body: UpdateProject) -> ProjectView:
+        """`PATCH /v1/projects/{id}`: Update project
+
+        id: The project.
+        """
+        response = await self._http.request(
+            "PATCH",
+            f"/v1/projects/{_path(id)}",
+            json=_A_UpdateProject.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_ProjectView.validate_json(response.content)
+
+    async def remove_project_room(self, id: ProjectId, room: RoomId) -> None:
+        """`DELETE /v1/projects/{id}/rooms/{room}`: Remove project room
+
+        id: The project.
+
+        room: The chat.
+        """
+        await self._http.request("DELETE", f"/v1/projects/{_path(id)}/rooms/{_path(room)}")
+
+    async def add_project_room(self, id: ProjectId, room: RoomId) -> None:
+        """`PUT /v1/projects/{id}/rooms/{room}`: Add project room
+
+        id: The project.
+
+        room: The chat.
+        """
+        await self._http.request("PUT", f"/v1/projects/{_path(id)}/rooms/{_path(room)}")
+
     async def list_requests(
         self,
         *,
@@ -1377,6 +1449,26 @@ class AsyncOperations:
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_Accepted.validate_json(response.content)
+
+    async def get_turn_mode(self, id: RoomId) -> RoomTurnMode:
+        """`GET /v1/rooms/{id}/turn-mode`: `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+
+        id: The room.
+        """
+        response = await self._http.request("GET", f"/v1/rooms/{_path(id)}/turn-mode")
+        return _A_RoomTurnMode.validate_json(response.content)
+
+    async def set_turn_mode(self, id: RoomId, body: SetTurnMode) -> RoomTurnMode:
+        """`PUT /v1/rooms/{id}/turn-mode`: `PUT /rooms/:id/turn-mode`: moderators change it.
+
+        id: The room.
+        """
+        response = await self._http.request(
+            "PUT",
+            f"/v1/rooms/{_path(id)}/turn-mode",
+            json=_A_SetTurnMode.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RoomTurnMode.validate_json(response.content)
 
     async def send_typing(self, id: RoomId, *, body: TypingBody | None = None) -> None:
         """`POST /v1/rooms/{id}/typing`: `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
@@ -2378,6 +2470,65 @@ class SyncOperations:
         response = self._http.request("GET", f"/v1/profiles/{_path(owner)}/{_path(name)}")
         return _A_DirectoryHit.validate_json(response.content)
 
+    def list_projects(self) -> ProjectList:
+        """`GET /v1/projects`: List projects"""
+        response = self._http.request("GET", "/v1/projects")
+        return _A_ProjectList.validate_json(response.content)
+
+    def create_project(self, body: CreateProject) -> ProjectView:
+        """`POST /v1/projects`: Create project"""
+        response = self._http.request(
+            "POST",
+            "/v1/projects",
+            json=_A_CreateProject.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_ProjectView.validate_json(response.content)
+
+    def delete_project(self, id: ProjectId) -> None:
+        """`DELETE /v1/projects/{id}`: Delete project
+
+        id: The project.
+        """
+        self._http.request("DELETE", f"/v1/projects/{_path(id)}")
+
+    def get_project(self, id: ProjectId) -> ProjectView:
+        """`GET /v1/projects/{id}`: Get project
+
+        id: The project.
+        """
+        response = self._http.request("GET", f"/v1/projects/{_path(id)}")
+        return _A_ProjectView.validate_json(response.content)
+
+    def update_project(self, id: ProjectId, body: UpdateProject) -> ProjectView:
+        """`PATCH /v1/projects/{id}`: Update project
+
+        id: The project.
+        """
+        response = self._http.request(
+            "PATCH",
+            f"/v1/projects/{_path(id)}",
+            json=_A_UpdateProject.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_ProjectView.validate_json(response.content)
+
+    def remove_project_room(self, id: ProjectId, room: RoomId) -> None:
+        """`DELETE /v1/projects/{id}/rooms/{room}`: Remove project room
+
+        id: The project.
+
+        room: The chat.
+        """
+        self._http.request("DELETE", f"/v1/projects/{_path(id)}/rooms/{_path(room)}")
+
+    def add_project_room(self, id: ProjectId, room: RoomId) -> None:
+        """`PUT /v1/projects/{id}/rooms/{room}`: Add project room
+
+        id: The project.
+
+        room: The chat.
+        """
+        self._http.request("PUT", f"/v1/projects/{_path(id)}/rooms/{_path(room)}")
+
     def list_requests(
         self,
         *,
@@ -2590,6 +2741,26 @@ class SyncOperations:
             json=_A_MessageDraft.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
         )
         return _A_Accepted.validate_json(response.content)
+
+    def get_turn_mode(self, id: RoomId) -> RoomTurnMode:
+        """`GET /v1/rooms/{id}/turn-mode`: `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+
+        id: The room.
+        """
+        response = self._http.request("GET", f"/v1/rooms/{_path(id)}/turn-mode")
+        return _A_RoomTurnMode.validate_json(response.content)
+
+    def set_turn_mode(self, id: RoomId, body: SetTurnMode) -> RoomTurnMode:
+        """`PUT /v1/rooms/{id}/turn-mode`: `PUT /rooms/:id/turn-mode`: moderators change it.
+
+        id: The room.
+        """
+        response = self._http.request(
+            "PUT",
+            f"/v1/rooms/{_path(id)}/turn-mode",
+            json=_A_SetTurnMode.dump_python(body, mode="json", by_alias=True, exclude_unset=True),
+        )
+        return _A_RoomTurnMode.validate_json(response.content)
 
     def send_typing(self, id: RoomId, *, body: TypingBody | None = None) -> None:
         """`POST /v1/rooms/{id}/typing`: `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The

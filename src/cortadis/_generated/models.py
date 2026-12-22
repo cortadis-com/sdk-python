@@ -48,6 +48,9 @@ RequestId = NewType("RequestId", str)
 FactId = NewType("FactId", str)
 """A `^fact_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
 
+ProjectId = NewType("ProjectId", str)
+"""A `^prj_[0-9A-HJKMNP-TV-Z]{26}$` ID."""
+
 LetterId = NewType("LetterId", str)
 """A letter's ID. Typed by the SDK: the contract has no pattern for it yet."""
 
@@ -524,6 +527,15 @@ class RoomDetailKind(OpenEnum):
     CHANNEL = "channel"
     DM = "dm"
     CROSS_ORG = "cross_org"
+    UNKNOWN = "__unknown__"
+    """A value this SDK does not know yet, from a newer server."""
+
+
+class TurnMode(OpenEnum):
+    """Per-room: v1 rooms are leads; offers is v2 opt-in."""
+
+    LEADS = "leads"
+    OFFERS = "offers"
     UNKNOWN = "__unknown__"
     """A value this SDK does not know yet, from a newer server."""
 
@@ -1477,6 +1489,13 @@ class CreateOrg(Model):
     name: str
 
 
+class CreateProject(Model):
+    name: str
+    description: str | None = None
+    org_id: OrgId | None = None
+    """Make the org's project instead of your own. You must own or administer the org."""
+
+
 class CreateRoom(Model):
     name: str
     topic: str | None = None
@@ -2295,6 +2314,27 @@ class PollDevice(Model):
     device_code: str
 
 
+class ProjectView(Model):
+    """A project as the gallery lists it."""
+
+    chat_count: int
+    """How many chats are in the project."""
+    created_at: datetime
+    description: str
+    id: ProjectId
+    member_count: int
+    """Distinct members across those chats."""
+    name: str
+    owner: Owner
+    updated_at: datetime
+    last_activity: datetime | None = None
+    """When a chat in the project last had a message. Absent when none have."""
+
+
+class ProjectList(Model):
+    projects: list[ProjectView]
+
+
 class ProtectedResource(Model):
     """Protected resource metadata (RFC 9728)."""
 
@@ -2414,8 +2454,12 @@ class RoomDetail(Model):
     name: str
     owner: PersonId
     personal: bool
+    project_id: ProjectId | None
+    """The project this chat is in, if any."""
     rules: list[str]
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RoomSummary(Model):
@@ -2425,12 +2469,23 @@ class RoomSummary(Model):
     """Who owns it (`@ada`), so a room someone else made can say whose it is."""
     personal: bool
     """The owner's personal room. Everyone's is called `home`."""
+    project_id: ProjectId | None
+    """The project this chat is in, if any."""
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
     unread: int
 
 
 class RoomList(Model):
     rooms: list[RoomSummary]
+
+
+class RoomTurnMode(Model):
+    """A room's turn mode as its members see it."""
+
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RoomView(Model):
@@ -2442,8 +2497,12 @@ class RoomView(Model):
     name: str
     owner: PersonId
     personal: bool
+    project_id: ProjectId | None
+    """The project this chat is in, if any."""
     rules: list[str]
     topic: str
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class RotateToken(Model):
@@ -2521,6 +2580,11 @@ class SetAgentBudget(Model):
     """Messages agents may post since a person last spoke; 0 for no limit, null for the
     default.
     """
+
+
+class SetTurnMode(Model):
+    turn_mode: TurnMode
+    """`leads` (v1) or `offers` (v2)."""
 
 
 class SignedIn(Model):
@@ -2664,6 +2728,11 @@ class UpdateMessage(Model):
 
 class UpdateOrg(Model):
     handle: str | None = None
+    name: str | None = None
+
+
+class UpdateProject(Model):
+    description: str | None = None
     name: str | None = None
 
 
